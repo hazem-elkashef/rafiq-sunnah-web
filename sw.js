@@ -2,13 +2,14 @@
    النسخة بتتبدّل كلها مرة واحدة: الكاش الجديد يتكوّن كامل (واجهة + مجلدات) قبل التفعيل،
    والقديم يفضل شغال لحد ما الجديد يخلص. لو التحميل قطع، القديم يفضل زي ما هو.
    زوّد VERSION مع كل نشرة، وزوّد PV_VERSION لما ملفات المجلدات نفسها تتغير. */
-const VERSION = '2.6';
+const VERSION = '2.7';
 const PV_VERSION = 'v1';
 const CACHE = 'rafiq-web-' + VERSION;   // واجهة التطبيق
 const PV_CACHE = 'rafiq-pv-' + PV_VERSION; // ملفات المجلدات (٩ ميجا تقريبًا)
 const SHELL = [
   './', 'index.html', 'styles.css', 'and.css', 'tokens.js', 'data.js', 'books.js', 'embedded.js',
-  'core.js', 'screens-a.js', 'screens-b.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png',
+  'core.js', 'screens-a.js', 'screens-b.js', 'manifest.webmanifest',
+  'icon-180.png', 'icon-192.png', 'icon-32.png', 'icon-512.png', 'icon-512-maskable.png', 'apple-touch-icon.png',
   'fonts/naskh400.woff2', 'fonts/naskh700.woff2'
 ];
 const PV = ['pv1.js','pv2.js','pv3.js','pv4.js','pv5.js','pv6.js','pv7.js','pv8.js','pv9.js','pv10.js','pv11.js','pv12.js'];
