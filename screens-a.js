@@ -50,7 +50,7 @@ R.register(/^\/$/, ()=>{
       <button class="card ncard" data-go="#/narrator">
         <div class="spread"><div><div class="t">من الراوي</div><div class="s">اختبر حفظك للرواة</div></div><span style="color:#b3bdb0">‹</span></div>
         <div class="bar"><i style="width:${qpct}%"></i></div>
-        <div class="foot"><span>آخر جلسة: ${ar(q.last)} من ${ar(q.answered||0)}</span><span>الإجمالي: ${ar(q.answered)} سؤال</span></div>
+        <div class="foot"><span>آخر جلسة: ${ar(q.last||0)} من ${ar(q.lastTotal||0)}</span><span>الإجمالي: ${ar(q.answered||0)} سؤال</span></div>
       </button>
 
       <div class="banner green"><span>آخر حفظ: ${last? fmtDate(last) : 'لا يوجد بعد'}</span><span class="ok">✓</span></div>
@@ -134,7 +134,7 @@ R.register(/^\/volume\/(\d+)$/, (n)=>{
   if(!v) return {title:'مجلد غير موجود', html:'<div class="empty">المجلد غير موجود</div>'};
   if(lastVol !== v.num){ sel = new Set(); lastVol = v.num; }
   const st = stats();
-  const books = v.books.map(b=>{
+  const books = v.kitabs.map(b=>{
     const rows = [];
     for(let p=b.start_page; p<=b.end_page; p++){
       const r = rec(v.num, p);
@@ -146,7 +146,10 @@ R.register(/^\/volume\/(\d+)$/, (n)=>{
         <span class="pills">${pills}</span>
       </div>`);
     }
-    return `<div class="bookh"><span>${esc(b.name)}</span><span>(${ar(b.start_page)} - ${ar(b.end_page)})</span></div>${rows.join('')}`;
+    const babs = b.babs.map((x,i)=>`<button class="babchip" data-bab="${x.start_page}">${esc(x.name)} <i>${ar(x.start_page)}</i></button>`).join('');
+    return `<div class="bookh"><span>${esc(b.name)}</span><span>(${ar(b.start_page)} - ${ar(b.end_page)})</span></div>
+      <details class="babbox"><summary>${ar(b.babs.length)} بابًا</summary><div class="bablist">${babs}</div></details>
+      ${rows.join('')}`;
   }).join('');
 
   return {
@@ -155,7 +158,7 @@ R.register(/^\/volume\/(\d+)$/, (n)=>{
     html:`
       <div class="vhead">
         <div class="vt">${esc(v.title)}</div>
-        <div class="vs">${esc(v.sub)} · ${ar(v.pages)} صفحة · ${ar(v.book_count)} كتابًا</div>
+        <div class="vs">${esc(v.sub)} · ${ar(v.pages)} صفحة · ${ar(v.kitab_count)} كتابًا · ${ar(v.bab_count)} بابًا</div>
         <div class="vh">اضغط مطولًا على صفحة ثم اسحب لتحديد عدة صفحات</div>
       </div>
       ${books}
@@ -212,6 +215,12 @@ R.register(/^\/volume\/(\d+)$/, (n)=>{
       });
       view.addEventListener('pointercancel', ()=>{ clearTimeout(holdTimer); dragging=false; view.style.touchAction=''; });
 
+      view.addEventListener('click', e=>{
+        const c = e.target.closest('[data-bab]'); if(!c) return;
+        e.preventDefault();
+        R.go('#/read/'+v.num+'/'+c.getAttribute('data-bab'));
+      });
+
       bar.addEventListener('click', e=>{
         const b = e.target.closest('[data-sact]'); if(!b) return;
         const act = b.getAttribute('data-sact');
@@ -248,7 +257,7 @@ R.register(/^\/review$/, ()=>{
   const listFor = (items)=> items.length ? items.map(d=>`
     <div class="rrow">
       <div style="flex:1">
-        <div class="rt">مراجعة | المجلد ${ar(d.v)} : ${esc(d.book)}</div>
+        <div class="rt">مراجعة | المجلد ${ar(d.v)} : ${esc(d.kitab)}</div>
         <div class="rs">${ar(d.count)} صفحة · ${fmtDate(d.date)}</div>
       </div>
       <button class="pillbtn" data-due="${d.v}|${d.pages.join(',')}">مراجعة</button>

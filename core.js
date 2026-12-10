@@ -87,7 +87,7 @@ function lastMemDate(){
 function dueItems(){
   const t = todayISO(); const out=[];
   VOLS.forEach(v=>{
-    v.books.forEach(b=>{
+    v.kitabs.forEach(b=>{
       const pages=[];
       for(let p=b.start_page;p<=b.end_page;p++){
         const r=S.pages[key(v.num,p)];
@@ -95,17 +95,25 @@ function dueItems(){
       }
       if(pages.length){
         const earliest = pages.map(x=>x.r).sort()[0];
-        out.push({v:v.num, book:b.name, count:pages.length, date:earliest, pages:pages.map(x=>x.p)});
+        out.push({v:v.num, kitab:b.name, count:pages.length, date:earliest, pages:pages.map(x=>x.p)});
       }
     });
   });
   out.sort((a,b)=> a.date<b.date?-1:1);
   return out;
 }
-function bookOf(vnum, page){
+function kitabOf(vnum, page){
   const v = VOLS[vnum-1];
-  for(const b of v.books){ if(page>=b.start_page && page<=b.end_page) return b.name; }
-  return '';
+  if(!v || !v.kitabs) return null;
+  for(const k of v.kitabs){ if(page>=k.start_page && page<=k.end_page) return k; }
+  return null;
+}
+function babOf(vnum, page, bi){
+  const k = kitabOf(vnum, page);
+  if(!k) return null;
+  if(typeof bi === 'number' && k.babs[bi]) return k.babs[bi];
+  for(const b of k.babs){ if(page>=b.start_page && page<=b.end_page) return b; }
+  return k.babs[0] || null;
 }
 
 /* ---------- tiny utils ---------- */
@@ -295,10 +303,22 @@ function splitWordToVolumes(paras){
 
 /* ---------- embedded (bundled) source ---------- */
 function embedded(){ return window.RAFIQ_EMBEDDED || null; }
-function embeddedVolume(n){
+function embeddedMeta(n){
   const E = embedded();
   if(!E || !E.volumes) return null;
   return E.volumes[String(n)] || E.volumes[n] || null;
+}
+function embeddedVolume(n){
+  const E = embedded();
+  if(!E || !E._loaded) return null;
+  return E._loaded[n] || E._loaded[String(n)] || null;
+}
+async function ensureVolume(n){
+  const have = embeddedVolume(n);
+  if(have) return have;
+  const E = embedded();
+  if(!E || typeof E.load !== 'function') return null;
+  return await E.load(n);
 }
 function wordVolumes(){ return window.__wordVolumes || null; }
 async function loadWord(){
@@ -390,10 +410,10 @@ function seedDemo(){
 window.R = {
   D, VOLS, TOTAL, S, save, get state(){ return S; },
   ar, pad2, isoOf, todayISO, addDays, fmtDate, daysBetween,
-  key, rec, statusOf, markMem, markRev, stats, lastMemDate, dueItems, bookOf,
+  key, rec, statusOf, markMem, markRev, stats, lastMemDate, dueItems, kitabOf, babOf,
   el, esc, toast, confirmBox, idb,
   docxParagraphs, splitWordToVolumes, norm,
-  embedded, embeddedVolume, wordVolumes, loadWord,
+  embedded, embeddedMeta, embeddedVolume, ensureVolume, wordVolumes, loadWord,
   register, go, render, applyColors, setHeader,
   seedDemo, initDrawer, REV_STEPS
 };

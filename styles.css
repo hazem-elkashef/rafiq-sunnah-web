@@ -249,11 +249,11 @@ body{
 .rtools input[type=number]{width:66px; border:0; background:#f1efe6; border-radius:8px; padding:7px; text-align:center; font-family:inherit; font-weight:700; font-size:13px; color:#2f3d2b}
 .rtools .rp{font-size:12px; color:var(--muted)}
 .pdfframe{flex:1; width:100%; min-height:420px; border:0; border-radius:12px; background:#fff}
-.docbox{background:var(--card); border-radius:12px; padding:16px; line-height:2; white-space:pre-wrap; font-size:17px; color:#2b2b2b; min-height:300px}
-.fontctl{display:flex; align-items:center; gap:8px; flex-wrap:wrap; background:var(--card); border-radius:12px; padding:10px; margin-bottom:10px}
-.fsz{border:0; background:#f1efe6; border-radius:8px; width:34px; height:34px; font-size:15px; font-weight:700; color:#3c5238; font-family:inherit; cursor:pointer}
+.docbox{background:var(--card); border-radius:12px; padding:16px; line-height:2; white-space:pre-wrap; font-size:17px; color:#2b2b2b; min-height:300px; text-align:right}
+.fontctl{display:flex; align-items:center; gap:8px; flex-wrap:nowrap; overflow-x:auto; background:var(--card); border-radius:12px; padding:10px; margin-bottom:10px; -webkit-overflow-scrolling:touch}
+.fsz{flex:0 0 auto; border:0; background:#f1efe6; border-radius:8px; width:34px; height:34px; font-size:15px; font-weight:700; color:#3c5238; font-family:inherit; cursor:pointer}
 .fsz.on{background:var(--green); color:#fff}
-.swatch{width:26px; height:26px; border-radius:50%; border:2px solid #fff; box-shadow:0 0 0 1px #dcd8ca; cursor:pointer}
+.swatch{flex:0 0 auto; width:26px; height:26px; border-radius:50%; border:2px solid #fff; box-shadow:0 0 0 1px #dcd8ca; cursor:pointer}
 .swatch.on{box-shadow:0 0 0 2px var(--green)}
 
 /* drawer */
@@ -290,3 +290,39 @@ body{
 .linkrow{display:flex; align-items:center; justify-content:space-between; background:var(--card); border-radius:12px; padding:14px; margin-bottom:8px; text-decoration:none; color:#2f3d2b}
 .linkrow .lt{font-size:14px; font-weight:700}
 .linkrow .ls{font-size:11px; color:var(--muted); margin-top:3px; direction:ltr; text-align:left}
+
+/* ---- reading page (real hadith text) ---- */
+.docbox.rich{white-space:normal}
+.pagehead{display:flex;flex-wrap:wrap;gap:6px;align-items:baseline;margin:0 0 14px;padding-bottom:10px;border-bottom:1px solid #e6e2d4}
+.pagehead .pk{font-weight:700;font-size:.82em;color:#3c5238;background:#eef2e8;border-radius:8px;padding:3px 8px}
+.pagehead .pb{font-size:.8em;color:#6b6b5f}
+.hitem{display:flex;gap:10px;margin:0 0 20px}
+.hnum{flex:0 0 auto;min-width:2.2em;text-align:center;font-size:.72em;color:#fff;background:var(--green);border-radius:9px;padding:2px 6px;height:1.7em;line-height:1.7em;font-weight:700}
+.hbody{flex:1;min-width:0}
+.htext{line-height:2.05; text-align:right}
+.hq{margin-top:8px;font-size:.8em;line-height:1.9;color:#6f6f66;border-top:1px dashed #e2ddcf;padding-top:7px}
+.hx{margin-top:6px;font-size:.72em;color:#a09a8a}
+/* ---- bab index ---- */
+.babbox{margin:-2px 0 10px}
+.babbox summary{cursor:pointer;font-size:12.5px;color:#5c6b52;font-weight:700;padding:6px 2px;list-style:none}
+.babbox summary::-webkit-details-marker{display:none}
+.babbox summary::before{content:'\25B8  ';color:#9aa694}
+.babbox[open] summary::before{content:'\25BE  '}
+.bablist{display:flex;flex-wrap:wrap;gap:6px;padding:2px 0 10px}
+.babchip{border:0;background:#f1efe6;border-radius:8px;padding:6px 9px;font-family:inherit;font-size:12px;color:#41503a;cursor:pointer;text-align:right}
+.babchip i{font-style:normal;color:#9aa694;font-size:11px;margin-inline-start:4px}
+/* ---- narrator quiz ---- */
+.qhead{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:12.5px;color:#6b6b5f;margin-bottom:10px}
+.qcard{background:var(--card);border-radius:14px;padding:16px;margin-bottom:14px}
+.qmeta{font-size:11.5px;color:#9aa694;margin-bottom:8px}
+.qtext{font-size:17px;line-height:2.05;color:#2b2b2b}
+.qopts{display:flex;flex-direction:column;gap:9px}
+.qopt{border:1.5px solid #e2ddcf;background:#fff;border-radius:12px;padding:13px 14px;font-family:inherit;font-size:15px;color:#2f3d2b;text-align:right;cursor:pointer}
+.qopt.ok{border-color:var(--green);background:#eaf3e5;font-weight:700}
+.qopt.bad{border-color:var(--red);background:#fdeceb}
+.qopt.dim{opacity:.5}
+.qfb{margin-top:14px}
+.qfb.ok{color:#2f6b32;font-weight:700}
+.qfb.bad{color:#a3341f;font-weight:700}
+.qdone{font-size:18px;font-weight:700;color:#2f3d2b}
+.qscore{font-size:34px;font-weight:800;color:var(--green);margin:10px 0 6px}

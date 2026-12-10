@@ -8,20 +8,127 @@ const VOLS = R.VOLS;
 R.register(/^\/narrator$/, ()=>{
   const tiles = VOLS.map(v=>`<button class="tile" data-vol="${v.num}">
       <span class="num">${ar(v.num)}</span>
-      <span class="badge">${ar(v.book_count)} كتاب</span>
+      <span class="badge">${ar(v.quiz_count||0)} سؤال</span>
     </button>`).join('');
+  const q = R.S.quiz;
+  const tot = q.lastTotal||0;
+  const pct = tot ? Math.min(100, Math.round((q.last||0)/tot*100)) : 0;
   return {
     title:'من الراوي',
     back:'#/',
     html:`
-      <div class="note">أسئلة «من الراوي» هتتبني على نص ملف الوورد اللي بنجهّزه (استخراج الأحاديث ورواتها لسه شغال). الشاشة جاهزة والمجلدات متقسّمة، والسؤال بيبدأ يشتغل أول ما الملف يدخل في النسخة.</div>
-      <div class="hint">اختبر حفظك لأسماء رواة الأحاديث: اختر المجلد اللي عايز تتختبر فيه.</div>
+      <div class="note">اقرأ نص الحديث من غير سنده، واختار اسم الراوي الصح من أربع اختيارات. الأحاديث المستبعدة من الاختبار مش بتظهر هنا، لكنها موجودة زي ما هي في القراءة.</div>
+      <div class="hint">اختر المجلد اللي عايز تتختبر فيه.</div>
       <div class="grid">${tiles}</div>
       <div class="card" style="margin-top:14px">
         <div class="spread"><div><div style="font-weight:700;font-size:14px;color:#2f3d2b">آخر جلسة</div>
-        <div class="small muted" style="margin-top:4px">${ar(R.S.quiz.last)} سؤال · الإجمالي ${ar(R.S.quiz.answered)}</div></div>
+        <div class="small muted" style="margin-top:4px">${ar(q.last||0)} صح من ${ar(tot)} سؤال</div></div>
         <span style="color:#b3bdb0;font-size:20px">‹</span></div>
-      </div>`
+        <div class="bar"><i style="width:${pct}%"></i></div>
+      </div>`,
+    mount(view){
+      view.addEventListener('click', e=>{
+        const t = e.target.closest('[data-vol]'); if(!t) return;
+        R.go('#/narrator/'+t.getAttribute('data-vol'));
+      });
+    }
+  };
+});
+
+/* ---------------- narrator quiz ---------------- */
+const QS = {vol:null, order:[], i:0, right:0, done:false};
+const SESSION = 10;
+function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); const t=a[i]; a[i]=a[j]; a[j]=t; } return a; }
+function shortText(t){
+  const s = String(t||'').replace(/\s+/g,' ').trim();
+  return s.length > 300 ? s.slice(0,300).replace(/\s+\S*$/,'') + ' …' : s;
+}
+
+R.register(/^\/narrator\/(\d+)$/, async (n)=>{
+  const num = +n;
+  const v = VOLS[num-1];
+  if(!v) return {title:'مجلد غير موجود', back:'#/narrator', html:'<div class="empty">المجلد غير موجود</div>'};
+  const ev = await R.ensureVolume(num);
+  const pool = [];
+  if(ev){
+    ev.pages.forEach(p=>{
+      (p.h||[]).forEach(h=>{
+        if(!h.x && h.s && (h.h || h.t)) pool.push({page:p.n, num:h.n, s:h.s, h:h.h||h.t, t:h.t});
+      });
+    });
+  }
+  if(!pool.length){
+    return {title:'من الراوي · المجلد '+ar(num), back:'#/narrator',
+      html:`<div class="empty">أسئلة المجلد ده مش متاحة دلوقتي.<br><button class="btn green" data-go="#/narrator" style="margin-top:8px">رجوع</button></div>`};
+  }
+  if(QS.vol !== num || QS.done){
+    QS.vol = num; QS.order = shuffle(pool.map((_,i)=>i)); QS.i = 0; QS.right = 0; QS.done = false;
+  }
+  const cap = Math.min(SESSION, pool.length);
+
+  return {
+    title:'من الراوي · المجلد '+ar(num),
+    back:'#/narrator',
+    html:`<div class="qhead"><span>${esc(v.title)}</span><span id="qprog"></span></div><div id="qwrap"></div>`,
+    mount(view){
+      const wrap = view.querySelector('#qwrap');
+      const prog = view.querySelector('#qprog');
+
+      const finish = ()=>{
+        if(QS.done) return;
+        QS.done = true;
+        R.S.quiz.last = QS.right;
+        R.S.quiz.lastTotal = cap;
+        R.save();
+        prog.textContent = '';
+        const pct = Math.round(QS.right/cap*100);
+        wrap.innerHTML = `<div class="card" style="text-align:center">
+          <div class="qdone">خلصت الجلسة</div>
+          <div class="qscore">${ar(QS.right)} / ${ar(cap)}</div>
+          <div class="small muted">${pct===100 ? 'ما شاء الله، كلهم صح' : pct>=60 ? 'تمام، وكمّل مراجعة' : 'الحفظ بالتكرار، جرّب تاني'}</div>
+          <button class="btn green" id="again" style="margin-top:14px;width:100%">جلسة جديدة</button>
+        </div>`;
+        wrap.querySelector('#again').onclick = ()=>{ QS.done = true; R.render(); };
+      };
+
+      const paint = ()=>{
+        if(QS.i >= cap){ finish(); return; }
+        const q = pool[QS.order[QS.i]];
+        const names = [...new Set(pool.map(x=>x.s).filter(n2=>n2 && n2!==q.s))];
+        shuffle(names);
+        const opts = shuffle([q.s].concat(names.slice(0,3)));
+        prog.textContent = `سؤال ${ar(QS.i+1)} من ${ar(cap)}`;
+        wrap.innerHTML = `
+          <div class="qcard">
+            <div class="qmeta">صفحة ${ar(q.page)}${q.num!=='' && q.num!=null ? ' · حديث '+ar(q.num) : ''}</div>
+            <div class="qtext">${esc(shortText(q.h))}</div>
+          </div>
+          <div class="qopts">${opts.map((o,i)=>`<button class="qopt" data-o="${i}">${esc(o)}</button>`).join('')}</div>
+          <div id="qfb"></div>`;
+        let answered = false;
+        wrap.querySelectorAll('[data-o]').forEach(b=>{
+          b.onclick = ()=>{
+            if(answered) return;
+            answered = true;
+            const chosen = opts[+b.getAttribute('data-o')];
+            const ok = chosen === q.s;
+            if(ok) QS.right++;
+            R.S.quiz.answered = (R.S.quiz.answered||0) + 1;
+            R.save();
+            wrap.querySelectorAll('[data-o]').forEach(x=>{
+              const o = opts[+x.getAttribute('data-o')];
+              x.classList.add(o===q.s ? 'ok' : (o===chosen ? 'bad' : 'dim'));
+              x.disabled = true;
+            });
+            const fb = wrap.querySelector('#qfb');
+            fb.innerHTML = `<div class="qfb ${ok?'ok':'bad'}">${ok ? 'صح: ' : 'الراوي الصح: '}${esc(q.s)}</div>
+              <button class="btn green" id="qnext" style="width:100%">${QS.i+1>=cap ? 'النتيجة' : 'السؤال اللي بعده'}</button>`;
+            fb.querySelector('#qnext').onclick = ()=>{ QS.i++; paint(); };
+          };
+        });
+      };
+      paint();
+    }
   };
 });
 
@@ -65,7 +172,7 @@ R.register(/^\/settings$/, ()=>({
 
     <div class="sect-t">عن التطبيق</div>
     <div style="background:var(--card);border-radius:12px;overflow:hidden">
-      <div class="srow"><div class="sl">النسخة</div><div class="si small muted">ويب v1.0</div></div>
+      <div class="srow"><div class="sl">النسخة</div><div class="si small muted">ويب v1.1</div></div>
       <div class="srow"><div class="sl">التخزين</div><div class="si small muted">على جهازك</div></div>
     </div>
     <div class="note">الآيفون مش بيسمح للموقع إنه يخزّن ٢٧٠ ميجا أوفلاين زي التطبيق، فملفات المجلدات بتتحمّل على جهازك مرة واحدة وبتفضل محفوظة في المتصفح. الحفظ والمراجعات كلها محفوظة على جهازك ومش بتخرج منه.</div>`,
@@ -199,8 +306,7 @@ R.register(/^\/files$/, async ()=>{
 /* ---------------- reader ---------------- */
 async function sourcesFor(n){
   const out = [];
-  const ev = R.embeddedVolume(n);
-  if(ev) out.push('embedded');
+  if(R.embeddedMeta(n)) out.push('embedded');
   const w = await R.loadWord();
   if(w && w.volumes[n-1]) out.push('word');
   if(R.S.filesMeta['pdf:'+n]) out.push('pdf');
@@ -225,9 +331,42 @@ function wordPageCount(n){
   return 0;
 }
 
+function fontBar(f){
+  return `<div class="fontctl">
+        ${[15,17,19,22,25].map(s=>`<button class="fsz ${s===f.size?'on':''}" data-fs="${s}">أ</button>`).join('')}
+        <span style="flex:1"></span>
+        ${['#2b2b2b','#1c5c25','#7a2f22','#1f4e79','#5b3a8c','#8a6a1f'].map(c=>`<span class="swatch ${c===f.color?'on':''}" data-fc="${c}" style="background:${c}"></span>`).join('')}
+      </div>`;
+}
+function embeddedPageHtml(ev, num, page){
+  const pg = ev.pages[page-1] || {n:page, h:[]};
+  const hs = pg.h || [];
+  const k = R.kitabOf(num, page);
+  let head = '';
+  if(k){
+    const b = hs.length ? R.babOf(num, page, hs[0].b) : R.babOf(num, page);
+    head = `<div class="pagehead"><span class="pk">${esc(k.name)}</span>${b?`<span class="pb">${esc(b.name)}</span>`:''}</div>`;
+  }
+  if(!hs.length){
+    let prev = 0;
+    for(let p=page-1; p>=1; p--){ const x = ev.pages[p-1]; if(x && x.h && x.h.length){ prev = p; break; } }
+    return `${head}<div class="empty" style="background:transparent">مفيش حديث بيبدأ في الصفحة دي — بتكون استكمال حديث من صفحة قبلها أو صفحة فاصلة.${prev?`<br><button class="btn ghost small" data-go="#/read/${num}/${prev}" style="margin-top:10px">آخر صفحة فيها حديث: ${ar(prev)}</button>`:''}</div>`;
+  }
+  return head + hs.map(h=>`
+    <div class="hitem">
+      <div class="hnum">${h.n!=='' && h.n!=null ? ar(h.n) : '•'}</div>
+      <div class="hbody">
+        <div class="htext">${esc(h.t)}</div>
+        ${h.q?`<div class="hq">${esc(h.q)}</div>`:''}
+        ${h.x?`<div class="hx">مستبعد من أسئلة «من الراوي»</div>`:''}
+      </div>
+    </div>`).join('');
+}
+
 R.register(/^\/read\/(\d+)(?:\/(\d+))?$/, async (n, pageStr)=>{
   const num = +n;
   const v = VOLS[num-1];
+  if(!v) return {title:'مجلد غير موجود', back:'#/browse', html:'<div class="empty">المجلد غير موجود</div>'};
   const avail = await sourcesFor(num);
   if(!avail.length){
     return {
@@ -239,14 +378,21 @@ R.register(/^\/read\/(\d+)(?:\/(\d+))?$/, async (n, pageStr)=>{
   }
   const pref = R.S.pref.source;
   let src = avail.indexOf(pref)>=0 ? pref : (avail[0]||'pdf');
-  const total = src==='pdf' ? v.pages : (src==='word' ? (wordPageCount(num)||v.pages) : ((R.embeddedVolume(num)||{}).pages||[]).length||v.pages);
+  let ev = null, total = v.pages;
+  if(src === 'pdf') total = v.pages;
+  else if(src === 'word') total = wordPageCount(num) || v.pages;
+  else { ev = await R.ensureVolume(num); total = ev ? ev.pages.length : v.pages; }
   let page = +pageStr || R.S.reading[num] || 1;
+  if(!+pageStr && !R.S.reading[num] && ev){
+    for(let p=1; p<=total; p++){ const x = ev.pages[p-1]; if(x && x.h && x.h.length){ page = p; break; } }
+  }
   page = Math.min(Math.max(1,page), Math.max(1,total));
   R.S.reading[num] = page; R.save();
 
   const chips = avail.map(s=>`<button class="tab ${s===src?'on':''}" data-src="${s}">${s==='word'?'وورد':s==='pdf'?'PDF':'مدمج'}</button>`).join('');
+  const f = R.S.font;
   let body = '';
-  if(src==='pdf'){
+  if(src === 'pdf'){
     const blob = await R.idb.get('pdf:'+num);
     if(blob){
       const url = URL.createObjectURL(blob);
@@ -255,15 +401,11 @@ R.register(/^\/read\/(\d+)(?:\/(\d+))?$/, async (n, pageStr)=>{
     } else {
       body = `<div class="empty">ملف الـPDF مش موجود في المتصفح. <button class="btn green" data-go="#/files" style="margin-top:8px">استيراد</button></div>`;
     }
-  } else {
+  } else if(src === 'word'){
     const txt = await pageText(num, page);
-    const f = R.S.font;
-    body = `<div class="fontctl">
-        ${[15,17,19,22,25].map(s=>`<button class="fsz ${s===f.size?'on':''}" data-fs="${s}">أ</button>`).join('')}
-        <span style="flex:1"></span>
-        ${['#2b2b2b','#1c5c25','#7a2f22','#1f4e79','#5b3a8c','#8a6a1f'].map(c=>`<span class="swatch ${c===f.color?'on':''}" data-fc="${c}" style="background:${c}"></span>`).join('')}
-      </div>
-      <div class="docbox" id="docbox" style="font-size:${f.size}px;color:${f.color}">${txt? esc(txt) : 'الصفحة دي مش موجودة في الملف المستورد. جرّب صفحة تانية أو استورد الملف كامل.'}</div>`;
+    body = fontBar(f) + `<div class="docbox" id="docbox" style="font-size:${f.size}px;color:${f.color}">${txt? esc(txt) : 'الصفحة دي مش موجودة في الملف المستورد. جرّب صفحة تانية أو استورد الملف كامل.'}</div>`;
+  } else {
+    body = fontBar(f) + `<div class="docbox rich" id="docbox" style="font-size:${f.size}px;color:${f.color}">${ev ? embeddedPageHtml(ev, num, page) : '<div class="empty">نص المجلد مش متاح دلوقتي.</div>'}</div>`;
   }
 
   return {
@@ -308,11 +450,11 @@ R.register(/^\/browse$/, async ()=>{
   const w = await R.loadWord();
   const lastV = Object.keys(R.S.reading).sort((a,b)=>(R.S.reading[b]||0)-(R.S.reading[a]||0))[0];
   const lastTxt = lastV ? `${esc(VOLS[+lastV-1].title)} — صفحة ${ar(R.S.reading[lastV]||1)}` : 'ابدأ من المجلد الأول';
-  const availCount = VOLS.filter(v=> meta['pdf:'+v.num] || (w && w.volumes[v.num-1]) || R.embeddedVolume(v.num)).length;
+  const availCount = VOLS.filter(v=> meta['pdf:'+v.num] || (w && w.volumes[v.num-1]) || R.embeddedMeta(v.num)).length;
   const rows = VOLS.map(v=>{
     const pdf = meta['pdf:'+v.num];
     const word = w && w.volumes[v.num-1];
-    const emb = R.embeddedVolume(v.num);
+    const emb = R.embeddedMeta(v.num);
     const on = !!(pdf||word||emb);
     const sub = pdf ? `PDF مستورد · وصلت إلى صفحة ${ar(R.S.reading[v.num]||1)}`
       : word ? `من ملف الوورد · وصلت إلى صفحة ${ar(R.S.reading[v.num]||1)}`
@@ -342,7 +484,7 @@ R.register(/^\/browse$/, async ()=>{
       view.addEventListener('click', e=>{
         const b = e.target.closest('[data-open]'); if(!b) return;
         const n = b.getAttribute('data-open');
-        const has = (R.S.filesMeta['pdf:'+n]) || (window.__wordVolumes && window.__wordVolumes.volumes[+n-1]) || R.embeddedVolume(n);
+        const has = (R.S.filesMeta['pdf:'+n]) || (window.__wordVolumes && window.__wordVolumes.volumes[+n-1]) || R.embeddedMeta(n);
         if(has) R.go('#/read/'+n);
         else R.go('#/files');
       });

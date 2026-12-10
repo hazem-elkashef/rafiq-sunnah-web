@@ -1,4 +1,4 @@
-const CACHE = 'rafiq-web-v1';
+const CACHE = 'rafiq-web-v2';
 const ASSETS = [
   './', 'index.html', 'styles.css', 'data.js', 'embedded.js',
   'core.js', 'screens-a.js', 'screens-b.js', 'manifest.webmanifest'
