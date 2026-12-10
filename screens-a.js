@@ -5,75 +5,74 @@ const {ar, esc, fmtDate, todayISO, addDays, statusOf, rec, key, stats, dueItems}
 const VOLS = R.VOLS;
 
 /* ---------------- home ---------------- */
+const CHK = '<svg viewBox="0 0 24 24" width="12" height="12"><path d="M4 12.5l5.2 5.2L20 6.5" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 R.register(/^\/$/, ()=>{
   const st = stats();
   const last = R.lastMemDate();
   const due = dueItems();
-  const lastReadV = Object.keys(R.S.reading).sort((a,b)=> (R.S.reading[b]||0)-(R.S.reading[a]||0))[0];
-  const lastRead = lastReadV ? `المجلد ${ar(lastReadV)} — صفحة ${ar(R.S.reading[lastReadV]||1)}` : 'لسه ما فتحتش مجلد';
+  const t = todayISO();
+  const dueToday = due.filter(d=>d.date<=t);
+  const dueCount = dueToday.reduce((a,d)=>a+d.count,0);
+  const nx = R.nextReview();
   const q = R.S.quiz;
-  const qpct = q.answered ? Math.min(100, Math.round(q.last/Math.max(q.answered,1)*100)) : 0;
-  const circ = 100;
+  const qpct = q.answered ? Math.min(100, Math.round((q.last||0)/Math.max(q.answered,1)*100)) : 0;
+
+  const GAP = 0.1667;
+  const frac = [st.total? st.mem/st.total : 0, st.total? st.rev/st.total : 0, st.total? st.unm/st.total : 0];
   let off = 0;
-  const segs = [[st.mem,'mem'],[st.rev,'rev'],[st.unm,'unm']].map(([n,cls])=>{
-    const pct = st.total ? (n/st.total)*circ : 0;
-    const s = pct>0 ? `<circle class="seg ${cls}" cx="50" cy="50" r="40" pathLength="100" stroke-dasharray="${pct} ${100-pct}" stroke-dashoffset="${-off}"></circle>` : '';
-    off += pct; return s;
+  const segs = ['mem','rev','unm'].map((cls,i)=>{
+    const f = frac[i];
+    if(f <= 0) return '';
+    const len = Math.max(0.2, f*100 - GAP);
+    const s = `<circle class="seg ${cls}" cx="50" cy="50" r="41.9" pathLength="100" stroke-dasharray="${len.toFixed(3)} 100" stroke-dashoffset="${(-off).toFixed(3)}"></circle>`;
+    off += f*100;
+    return s;
   }).join('');
 
+  const statusLine = last
+    ? `<div class="home-line ok"><span class="chk">${CHK}</span><span class="tx">آخر حفظ: ${fmtDate(last)}</span></div>`
+    : `<div class="home-line ok"><span class="chk">${CHK}</span><span class="tx">لم يتم التسجيل بعد</span></div>`;
+  const dueLine = dueCount
+    ? `<div class="home-line due" data-go="#/review"><span class="tx">مراجعات اليوم: ${ar(dueCount)} صفحة</span></div>`
+    : `<div class="home-line due"><span class="tx">مراجعات اليوم: لا يوجد</span></div>`;
+  const nextLine = nx
+    ? `<div class="home-line next" data-go="#/review"><span class="tx">المراجعة القادمة: ${fmtDate(nx.date)} · ${ar(nx.count)} صفحة</span></div>`
+    : `<div class="home-line next"><span class="tx">المراجعة القادمة: لا توجد مراجعات مجدولة</span></div>`;
+
   return {
-    title:'رفيق حفظ السنة',
+    title:'رفيق حفظ السُّنَّة',
     html:`
-    <section class="sec">
-      <div class="sec-h">تسجيل ومتابعة الحفظ</div>
-      <button class="cta" data-go="#/actions">
-        <div class="cta-t">تسجيل حفظ أو مراجعة</div>
-        <div class="cta-s">سجّل ما حفظته أو راجعته، أو تصفح المجلدات والروابط</div>
-        <span class="cta-a">←</span>
+      <button class="home-cta" data-go="#/actions">
+        <div class="t">تسجيل حفظ أو مراجعة</div>
+        <div class="s">سجّل ما حفظته أو راجعته، أو تصفح المجلدات والروابط</div>
+        <span class="a">←</span>
       </button>
 
-      <div class="card stats">
+      <div class="home-stats">
+        <div class="lgd">
+          <div class="lg"><span class="sq mem"></span><div><div class="lgl">محفوظ</div><div class="lgv">${ar(st.mem)} صفحة</div></div></div>
+          <div class="lg"><span class="sq rev"></span><div><div class="lgl">يحتاج مراجعة</div><div class="lgv">${ar(st.rev)} صفحة</div></div></div>
+          <div class="lg"><span class="sq unm"></span><div><div class="lgl">غير محفوظ</div><div class="lgv">${ar(st.unm)} صفحة</div></div></div>
+        </div>
         <div class="donut">
           <svg viewBox="0 0 100 100">${segs}</svg>
           <div class="mid">
-            <div class="pct">${ar(st.pct)} ٪</div>
-            <div class="cnt">${ar(st.mem)} / ${ar(st.total)}</div>
+            <div class="pct">${ar(st.pct)} %</div>
+            <div class="cnt">${ar(st.mem+st.rev)} / ${ar(st.total)}</div>
           </div>
         </div>
-        <div class="legend">
-          <div class="lg"><div><div class="lgl">محفوظ</div><div class="lgv">${ar(st.mem)} صفحة</div></div><span class="sq mem"></span></div>
-          <div class="lg"><div><div class="lgl">يحتاج مراجعة</div><div class="lgv">${ar(st.rev)} صفحة</div></div><span class="sq rev"></span></div>
-          <div class="lg"><div><div class="lgl">غير محفوظ</div><div class="lgv">${ar(st.unm)} صفحة</div></div><span class="sq unm"></span></div>
-        </div>
       </div>
 
-      <button class="card ncard" data-go="#/narrator">
-        <div class="spread"><div><div class="t">من الراوي</div><div class="s">اختبر حفظك للرواة</div></div><span style="color:#b3bdb0">‹</span></div>
+      <button class="home-narr" data-go="#/narrator">
+        <div class="row"><span class="t">من الراوي</span><span class="s">اختبر حفظك للرواة</span></div>
         <div class="bar"><i style="width:${qpct}%"></i></div>
-        <div class="foot"><span>آخر جلسة: ${ar(q.last||0)} من ${ar(q.lastTotal||0)}</span><span>الإجمالي: ${ar(q.answered||0)} سؤال</span></div>
+        <div class="foot">${q.answered ? `آخر جلسة: ${ar(q.last||0)} من ${ar(q.lastTotal||0)}` : 'لسه ما اختبرتش'}</div>
       </button>
 
-      <div class="banner green"><span>آخر حفظ: ${last? fmtDate(last) : 'لا يوجد بعد'}</span><span class="ok">✓</span></div>
-      <div class="banner red"><span>${due.length? `مراجعات اليوم: ${ar(due.reduce((a,d)=>a+d.count,0))} صفحة` : 'مراجعات اليوم: لا يوجد'}</span></div>
-
-      <div class="two">
-        <button class="mini" data-go="#/review"><div class="mt">جدول المراجعة</div><div class="ms">${due.length? ar(due.reduce((a,d)=>a+d.count,0))+' صفحة مستحقة' : 'كل المستحق أول بأول'}</div></button>
-        <button class="mini" data-go="#/khatm"><div class="mt">تقدير تاريخ الختم</div><div class="ms">حدد وتيرتك اليومية</div></button>
-      </div>
-    </section>
-
-    <section class="sec">
-      <div class="sec-h">تصفح وقراءة المجلدات</div>
-      <button class="cta2" data-go="#/browse">
-        <div class="cta-t">أكمل القراءة</div>
-        <div class="cta-s">${esc(lastRead)}</div>
-        <span class="cta-a">▶</span>
-      </button>
-      <div class="two">
-        <button class="mini" data-go="#/grid"><div class="mt">شبكة المجلدات</div><div class="ms">١٢ مجلد · ${ar(R.TOTAL)} صفحة</div></button>
-        <button class="mini" data-go="#/links"><div class="mt">روابط مهمة</div><div class="ms">الصوتيات والشرح</div></button>
-      </div>
-    </section>`
+      ${statusLine}
+      ${dueLine}
+      ${nextLine}
+    `
   };
 });
 
@@ -129,12 +128,18 @@ R.register(/^\/grid$/, ()=>{
 /* ---------------- volume pages ---------------- */
 let sel = new Set();
 let lastVol = null;
-R.register(/^\/volume\/(\d+)$/, (n)=>{
+R.register(/^\/volume\/(\d+)$/, async (n)=>{
   const v = VOLS[+n-1];
   if(!v) return {title:'مجلد غير موجود', html:'<div class="empty">المجلد غير موجود</div>'};
   if(lastVol !== v.num){ sel = new Set(); lastVol = v.num; }
   const st = stats();
-  const books = v.kitabs.map(b=>{
+  const ev = await R.ensureVolume(v.num);
+  const kitabs = (ev && ev.kitabs) || [];
+  if(!kitabs.length){
+    return {title:`المجلد ${ar(v.num)}`, back:'#/grid',
+      html:`<div class="empty">نص المجلد ده لسه بيتحمّل أو مش متاح.<br><br><button class="btn green" data-go="#/volume/${v.num}" style="margin-top:8px">إعادة المحاولة</button></div>`};
+  }
+  const books = kitabs.map(b=>{
     const rows = [];
     for(let p=b.start_page; p<=b.end_page; p++){
       const r = rec(v.num, p);
@@ -257,7 +262,7 @@ R.register(/^\/review$/, ()=>{
   const listFor = (items)=> items.length ? items.map(d=>`
     <div class="rrow">
       <div style="flex:1">
-        <div class="rt">مراجعة | المجلد ${ar(d.v)} : ${esc(d.kitab)}</div>
+        <div class="rt">مراجعة | المجلد ${ar(d.v)}</div>
         <div class="rs">${ar(d.count)} صفحة · ${fmtDate(d.date)}</div>
       </div>
       <button class="pillbtn" data-due="${d.v}|${d.pages.join(',')}">مراجعة</button>

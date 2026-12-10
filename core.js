@@ -6,7 +6,7 @@ const TOTAL = D.total_pages;
 const KEY = 'rafiq_web_v1';
 const DEF = {
   pages:{}, reading:{}, quiz:{answered:0,last:0},
-  colors:{mem:'#588b43', rev:'#c0392b', unm:'#535353'},
+  colors:{mem:'#498D3A', rev:'#D32F2F', unm:'#555555'},
   pref:{source:'auto'}, filesMeta:{}, font:{size:17, color:'#2b2b2b'}
 };
 let S = loadState();
@@ -87,30 +87,46 @@ function lastMemDate(){
 function dueItems(){
   const t = todayISO(); const out=[];
   VOLS.forEach(v=>{
-    v.kitabs.forEach(b=>{
-      const pages=[];
-      for(let p=b.start_page;p<=b.end_page;p++){
-        const r=S.pages[key(v.num,p)];
-        if(r && r.m && r.r && r.r<=t) pages.push({p, r:r.r});
-      }
-      if(pages.length){
-        const earliest = pages.map(x=>x.r).sort()[0];
-        out.push({v:v.num, kitab:b.name, count:pages.length, date:earliest, pages:pages.map(x=>x.p)});
-      }
-    });
+    const pages=[];
+    for(let p=1;p<=v.pages;p++){
+      const r=S.pages[key(v.num,p)];
+      if(r && r.m && r.r && r.r<=t) pages.push({p, r:r.r});
+    }
+    if(pages.length){
+      const earliest = pages.map(x=>x.r).sort()[0];
+      out.push({v:v.num, count:pages.length, date:earliest, pages:pages.map(x=>x.p)});
+    }
   });
   out.sort((a,b)=> a.date<b.date?-1:1);
   return out;
 }
-function kitabOf(vnum, page){
+function volMap(vnum){
+  const ev = embeddedVolume(vnum);
+  if(ev && ev.kitabs) return ev.kitabs;
   const v = VOLS[vnum-1];
-  if(!v || !v.kitabs) return null;
-  for(const k of v.kitabs){ if(page>=k.start_page && page<=k.end_page) return k; }
+  return (v && v.kitabs) || null;
+}
+function nextReview(){
+  const t = todayISO(); let best='', count=0;
+  VOLS.forEach(v=>{
+    for(let p=1;p<=v.pages;p++){
+      const r = S.pages[key(v.num,p)];
+      if(!r || !r.m || !r.r || r.r<=t) continue;
+      if(!best || r.r<best){ best=r.r; count=1; }
+      else if(r.r===best) count++;
+    }
+  });
+  return best ? {date:best, count:count} : null;
+}
+function kitabOf(vnum, page){
+  const ks = volMap(vnum);
+  if(!ks) return null;
+  for(const k of ks){ if(page>=k.start_page && page<=k.end_page) return k; }
   return null;
 }
 function babOf(vnum, page, bi){
   const k = kitabOf(vnum, page);
-  if(!k) return null;
+  if(!k || !k.babs) return null;
   if(typeof bi === 'number' && k.babs[bi]) return k.babs[bi];
   for(const b of k.babs){ if(page>=b.start_page && page<=b.end_page) return b; }
   return k.babs[0] || null;
@@ -348,14 +364,33 @@ function setHeader(title, back){
   el('#btn-menu').classList.toggle('hidden', !!back);
   el('#btn-back').onclick = ()=> back ? history.back() : go('#/');
 }
+function loadScreensB(){
+  if(window.__screensBLoaded) return Promise.resolve();
+  if(window.__screensBP) return window.__screensBP;
+  window.__screensBP = new Promise((res, rej)=>{
+    const s = document.createElement('script');
+    s.src = 'screens-b.js?v=3';
+    s.onload = ()=>{ window.__screensBLoaded = true; res(); };
+    s.onerror = ()=>{ window.__screensBP = null; rej(new Error('مش قادر أحمّل باقي الشاشات')); };
+    document.head.appendChild(s);
+  });
+  return window.__screensBP;
+}
+function findRoute(hash){
+  for(const r of routes){
+    const m = hash.split('?')[0].match(r.re);
+    if(m) return {r, params:m.slice(1)};
+  }
+  return null;
+}
 async function render(){
   const ctx = parse(location.hash);
-  let match = null, params=[];
-  for(const r of routes){
-    const m = ctx.hash.split('?')[0].match(r.re);
-    if(m){ match = r; params = m.slice(1); break; }
+  let found = findRoute(ctx.hash);
+  if(!found && !window.__screensBLoaded){
+    try{ await loadScreensB(); found = findRoute(ctx.hash); }catch(e){}
   }
-  if(!match){ go('#/'); return; }
+  if(!found){ go('#/'); return; }
+  const match = found.r, params = found.params;
   current = {ctx, params};
   const view = el('#view');
   view.scrollTop = 0;
@@ -410,10 +445,10 @@ function seedDemo(){
 window.R = {
   D, VOLS, TOTAL, S, save, get state(){ return S; },
   ar, pad2, isoOf, todayISO, addDays, fmtDate, daysBetween,
-  key, rec, statusOf, markMem, markRev, stats, lastMemDate, dueItems, kitabOf, babOf,
+  key, rec, statusOf, markMem, markRev, stats, lastMemDate, dueItems, nextReview, kitabOf, babOf, volMap,
   el, esc, toast, confirmBox, idb,
   docxParagraphs, splitWordToVolumes, norm,
-  embedded, embeddedMeta, embeddedVolume, ensureVolume, wordVolumes, loadWord,
+  embedded, embeddedMeta, embeddedVolume, ensureVolume, wordVolumes, loadWord, loadScreensB,
   register, go, render, applyColors, setHeader,
   seedDemo, initDrawer, REV_STEPS
 };

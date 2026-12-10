@@ -326,3 +326,90 @@ body{
 .qfb.bad{color:#a3341f;font-weight:700}
 .qdone{font-size:18px;font-weight:700;color:#2f3d2b}
 .qscore{font-size:34px;font-weight:800;color:var(--green);margin:10px 0 6px}
+
+/* ================= نسخة الويب مطابقة للأندرويد ================= */
+:root{
+  --and-bg:#F8F2E4; --and-card:#FFFFFF; --and-ink:#212121; --and-2nd:#757575;
+  --and-div:#E0DCD0; --and-green:#498D3A; --and-red:#D32F2F; --and-gray:#555555;
+  --kufi:'Reem Kufi','SF Arabic','Geeza Pro',Tahoma,sans-serif;
+}
+body{background:#E7E2D3; color:var(--and-ink)}
+.app{height:100dvh; display:flex; flex-direction:column; padding:0; max-width:430px; margin:0 auto; background:var(--and-bg); box-shadow:0 0 40px rgba(0,0,0,.10)}
+.device{flex:1; min-height:0; background:var(--and-bg); border-radius:0; box-shadow:none; display:flex; flex-direction:column; overflow:hidden}
+.hdr{
+  position:relative; height:56px; flex:0 0 56px; display:flex; align-items:center;
+  background:#fff; border-bottom:1px solid var(--and-div); padding:0 6px;
+}
+.hdr h1{
+  flex:1; margin:0; text-align:center; font-family:var(--kufi); font-weight:700;
+  font-size:21px; line-height:1.2; color:var(--and-green); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+.hdr .ibtn{position:absolute; left:6px; top:50%; transform:translateY(-50%); width:44px; height:44px; color:var(--and-green); border-radius:50%}
+.hdr .ibtn:active{background:#EFF3EC}
+.hdr-spacer{display:none}
+.view{flex:1; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; background:var(--and-bg); padding:10px 10px 28px}
+
+/* كارت تسجيل حفظ أو مراجعة */
+.home-cta{
+  display:block; width:100%; border:0; cursor:pointer; position:relative; text-align:right;
+  background:var(--and-green); color:#fff; border-radius:14px; padding:14px 16px 14px 44px;
+  box-shadow:0 1px 3px rgba(0,0,0,.12); min-height:66px;
+}
+.home-cta:active{filter:brightness(.96)}
+.home-cta .t{font-size:16px; font-weight:700; line-height:1.35}
+.home-cta .s{font-size:11.5px; opacity:.92; margin-top:3px; line-height:1.5}
+.home-cta .a{position:absolute; left:14px; top:50%; transform:translateY(-50%); font-size:20px; opacity:.95}
+
+/* كارت الإحصائيات */
+.home-stats{
+  margin-top:10px; background:var(--and-card); border-radius:14px; padding:10px;
+  display:flex; align-items:center; gap:4px; box-shadow:0 1px 3px rgba(0,0,0,.08);
+  min-height:156px;
+}
+.home-stats .lgd{flex:1; min-width:0; display:flex; flex-direction:column; gap:14px; padding-right:2px}
+.home-stats .lg{display:flex; align-items:center; justify-content:flex-start; gap:8px}
+.home-stats .sq{width:16px; height:16px; border-radius:3px; flex:0 0 16px}
+.home-stats .sq.mem{background:var(--c-mem)}
+.home-stats .sq.rev{background:var(--c-rev)}
+.home-stats .sq.unm{background:var(--c-unm)}
+.home-stats .lgl{font-size:13px; font-weight:700; color:var(--and-ink); line-height:1.25}
+.home-stats .lgv{font-size:11px; color:var(--and-2nd); margin-top:1px}
+.home-stats .donut{width:136px; height:136px; flex:0 0 136px; position:relative}
+.home-stats .donut svg{width:100%; height:100%; transform:rotate(-90deg); display:block}
+.home-stats .donut circle{fill:none; stroke-width:16.2; stroke-linecap:butt}
+.home-stats .donut .seg.mem{stroke:var(--c-mem)}
+.home-stats .donut .seg.rev{stroke:var(--c-rev)}
+.home-stats .donut .seg.unm{stroke:var(--c-unm)}
+.home-stats .donut .mid{position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; pointer-events:none}
+.home-stats .donut .pct{font-size:22px; font-weight:700; color:var(--and-green); line-height:1}
+.home-stats .donut .cnt{font-size:10px; color:var(--and-2nd); margin-top:4px}
+
+/* كارت من الراوي */
+.home-narr{
+  display:block; width:100%; border:0; cursor:pointer; text-align:right; margin-top:10px;
+  background:var(--and-card); border-radius:14px; padding:14px; box-shadow:0 1px 3px rgba(0,0,0,.08);
+}
+.home-narr .row{display:flex; align-items:baseline; justify-content:space-between; gap:8px}
+.home-narr .t{font-size:15px; font-weight:700; color:var(--and-green)}
+.home-narr .s{font-size:11.5px; color:var(--and-2nd)}
+.home-narr .bar{height:10px; border-radius:5px; background:var(--and-gray); overflow:hidden; margin-top:12px}
+.home-narr .bar i{display:block; height:100%; background:var(--and-green); border-radius:5px}
+.home-narr .foot{text-align:center; font-size:11px; color:var(--and-2nd); margin-top:10px}
+
+/* كروت الحالة */
+.home-line{
+  margin-top:10px; background:var(--and-card); border-radius:14px; padding:0 14px;
+  height:46px; display:flex; align-items:center; gap:8px; box-shadow:0 1px 3px rgba(0,0,0,.08);
+}
+.home-line .tx{flex:1; font-size:13.5px; font-weight:700; text-align:right; line-height:1.4}
+.home-line .chk{line-height:1}
+.home-line.ok{background:#EAF3E4}
+.home-line.ok .tx{color:#3E7A31}
+.home-line.ok .chk{width:20px; height:20px; border-radius:50%; background:var(--and-green); color:#fff; font-size:12px; display:flex; align-items:center; justify-content:center; flex:0 0 20px}
+.home-line.due .tx{color:var(--and-red)}
+.home-line.next .tx{color:var(--and-ink)}
+
+@media (max-width:520px){
+  body{background:var(--and-bg)}
+  .app{max-width:none; box-shadow:none}
+}
