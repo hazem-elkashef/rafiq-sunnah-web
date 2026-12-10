@@ -106,6 +106,30 @@ function volMap(vnum){
   const v = VOLS[vnum-1];
   return (v && v.kitabs) || null;
 }
+
+function dueList(){
+  const t = todayISO(); const out=[];
+  VOLS.forEach(v=>{
+    for(let p=1;p<=v.pages;p++){
+      const r=S.pages[key(v.num,p)];
+      if(r && r.m && r.r && r.r<=t) out.push({v:v.num, p:p, date:r.r});
+    }
+  });
+  out.sort((a,b)=> a.date<b.date?-1:(a.date>b.date?1:(a.v-b.v||a.p-b.p)));
+  return out;
+}
+function nextPlan(){
+  const t = todayISO(); let best='';
+  VOLS.forEach(v=>{ for(let p=1;p<=v.pages;p++){ const r=S.pages[key(v.num,p)]; if(r&&r.m&&r.r&&r.r>t){ if(!best||r.r<best) best=r.r; } } });
+  if(!best) return null;
+  const groups=[];
+  VOLS.forEach(v=>{
+    const pages=[];
+    for(let p=1;p<=v.pages;p++){ const r=S.pages[key(v.num,p)]; if(r&&r.m&&r.r===best) pages.push(p); }
+    if(pages.length) groups.push({v:v.num, pages:pages});
+  });
+  return {date:best, groups:groups, count:groups.reduce((a,g)=>a+g.pages.length,0)};
+}
 function nextReview(){
   const t = todayISO(); let best='', count=0;
   VOLS.forEach(v=>{
@@ -344,6 +368,61 @@ async function loadWord(){
   return null;
 }
 
+
+/* ---------- أيقونات Material ---------- */
+/* أيقونات SVG مدمجة — مفيش اعتماد على تحميل خط أيقونات */
+const ICONS = {
+  home:['M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z'],
+  library_books:['M4 6H2v14a2 2 0 002 2h14v-2H4V6zm16-4H8a2 2 0 00-2 2v12a2 2 0 002 2h12a2 2 0 002-2V4a2 2 0 00-2-2zm-1 9H9V9h10v2zm-4 4H9v-2h6v2zm4-8H9V5h10v2z'],
+  folder:['M10 4H4a2 2 0 00-2 2v12a2 2 0 002 2h16a2 2 0 002-2V8a2 2 0 00-2-2h-8l-2-2z'],
+  settings:['M19.14 12.94c.04-.3.06-.61.06-.94s-.02-.64-.07-.94l2.03-1.58a.49.49 0 00.12-.61l-1.92-3.32a.49.49 0 00-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.48.48 0 00-.48-.41h-3.84a.48.48 0 00-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.49.49 0 00-.59.22L2.74 8.87a.49.49 0 00.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 00-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.49.49 0 00-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1112 8.4a3.6 3.6 0 010 7.2z'],
+  calendar_month:['M20 3h-1V1h-2v2H7V1H5v2H4a2 2 0 00-2 2v16a2 2 0 002 2h16a2 2 0 002-2V5a2 2 0 00-2-2zm0 18H4V8h16v13z'],
+  menu_book:['M21 5c-1.11-.35-2.33-.5-3.5-.5-1.95 0-4.05.4-5.5 1.5-1.45-1.1-3.55-1.5-5.5-1.5S2.45 4.9 1 6v14.65c0 .25.25.5.5.5.1 0 .15-.05.25-.05C3.1 20.45 5.05 20 6.5 20c1.95 0 4.05.4 5.5 1.5 1.35-.85 3.8-1.5 5.5-1.5 1.65 0 3.35.3 4.75 1.05.1.05.15.05.25.05.25 0 .5-.25.5-.5V6c-.6-.45-1.25-.75-2-1zm0 13.5c-1.1-.35-2.3-.5-3.5-.5-1.7 0-4.15.65-5.5 1.5V8c1.35-.85 3.8-1.5 5.5-1.5 1.2 0 2.4.15 3.5.5v11.5z'],
+  star:['M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z'],
+  share:['M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81a3 3 0 100-6 3 3 0 00-3 3c0 .24.04.47.09.7L8.04 9.81A3 3 0 106 15c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65a2.92 2.92 0 105.84 0A2.92 2.92 0 0018 16.08z'],
+  person:['M12 12a4 4 0 100-8 4 4 0 000 8zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z'],
+  edit:['M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 000-1.41l-2.34-2.34a1 1 0 00-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z'],
+  date_range:['M9 11H7v2h2v-2zm4 0h-2v2h2v-2zm4 0h-2v2h2v-2zm2-7h-1V2h-2v2H8V2H6v2H5a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2V6a2 2 0 00-2-2zm0 16H5V9h14v11z'],
+  update:['M21 10.12h-6.78l2.74-2.82A7.9 7.9 0 0012 5a8 8 0 00-7.9 7H2a10 10 0 0117.1-6.9L21 3v7.12zM3 13.88h6.78l-2.74 2.82A7.9 7.9 0 0012 19a8 8 0 007.9-7H22a10 10 0 01-17.1 6.9L3 21v-7.12z'],
+  notifications:['M12 22a2 2 0 002-2h-4a2 2 0 002 2zm6-6v-5a6 6 0 00-5-5.91V4a1 1 0 00-2 0v1.09A6 6 0 006 11v5l-2 2v1h16v-1l-2-2z'],
+  access_time:['M12 2a10 10 0 100 20 10 10 0 000-20zm0 18a8 8 0 110-16 8 8 0 010 16zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67V7z'],
+  translate:['M12.87 15.07l-2.54-2.51.03-.03A17.5 17.5 0 0014.07 6H17V4h-7V2H8v2H1v2h11.17A15 15 0 019 11.35 15 15 0 016.69 8h-2A17 17 0 007.67 12.56L2.58 17.58 4 19l5-5 3.11 3.11.76-2.04zM18.5 10h-2L12 22h2l1.12-3h4.75L21 22h2l-4.5-12zm-2.62 7l1.62-4.33L19.12 17h-3.24z'],
+  dark_mode:['M12 3a9 9 0 109 9c0-.46-.04-.92-.1-1.36A5.99 5.99 0 0112 3z'],
+  light_mode:['M12 7a5 5 0 100 10 5 5 0 000-10zm0-5h.01M12 17v5M2 12h3M19 12h3M4.9 4.9L7 7M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1','stroke'],
+  nights_stay:['M12.3 4.9a8 8 0 106.8 12.3 6.5 6.5 0 01-6.8-12.3z'],
+  palette:['M12 3a9 9 0 000 18c1.1 0 2-.9 2-2 0-.5-.2-1-.5-1.3-.3-.4-.5-.8-.5-1.2 0-1.1.9-2 2-2h2.3c2.1 0 3.7-1.6 3.7-3.7C21 6.9 17 3 12 3zM6.5 12a1.5 1.5 0 110-3 1.5 1.5 0 010 3zm3-4a1.5 1.5 0 110-3 1.5 1.5 0 010 3zm5 0a1.5 1.5 0 110-3 1.5 1.5 0 010 3zm3 4a1.5 1.5 0 110-3 1.5 1.5 0 010 3z'],
+  info:['M12 2a10 10 0 100 20 10 10 0 000-20zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z'],
+  storage:['M4 4h16a1 1 0 011 1v5H3V5a1 1 0 011-1zm0 10h16a1 1 0 011 1v5a1 1 0 01-1 1H4a1 1 0 01-1-1v-5a1 1 0 011-1zm14 1.5a1.2 1.2 0 100 2.4 1.2 1.2 0 000-2.4zM7 6v2h2V6H7z'],
+  verified:['M12 2l2.4 2.4 3.3-.5.5 3.3L21 9.6 19.4 12 21 14.4l-2.8 2.4-.5 3.3-3.3-.5L12 22l-2.4-2.4-3.3.5-.5-3.3L3 14.4 4.6 12 3 9.6l2.8-2.4.5-3.3 3.3.5L12 2zm-1.2 13.2l5-5-1.4-1.4-3.6 3.6-1.6-1.6-1.4 1.4 3 3z'],
+  download:['M12 3v10l3.5-3.5 1.4 1.4L12 17l-4.9-6.1 1.4-1.4L12 13V3zM5 19h14v2H5z'],
+  restart_alt:['M12 5V1L7 6l5 5V7a5 5 0 11-5 5H5a7 7 0 107-7z'],
+  system_update:['M17 1H7a2 2 0 00-2 2v18a2 2 0 002 2h10a2 2 0 002-2V3a2 2 0 00-2-2zm-5 20a1 1 0 110-2 1 1 0 010 2zm1-5h-2V9h2v7zm0-9h-2V5h2v2z'],
+  send:['M2 21l21-9L2 3v7l15 2-15 2v7z'],
+  play_arrow:['M8 5v14l11-7z'],
+  file_upload:['M9 16h6v-6h4l-7-7-7 7h4v6zm-4 2h14v2H5v-2z'],
+  check_circle:['M12 2a10 10 0 100 20 10 10 0 000-20zm-2 15l-5-5 1.4-1.4L10 14.2l7.6-7.6L19 8l-9 9z'],
+  check:['M9 16.2L4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z'],
+  more_vert:['M12 8a2 2 0 100-4 2 2 0 000 4zm0 2a2 2 0 100 4 2 2 0 000-4zm0 6a2 2 0 100 4 2 2 0 000-4z'],
+  arrow_drop_down:['M7 10l5 5 5-5z'],
+  search:['M15.5 14h-.79l-.28-.27A6.47 6.47 0 0016 9.5 6.5 6.5 0 109.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0A4.5 4.5 0 1114 9.5 4.49 4.49 0 019.5 14z'],
+  chevron_right:['M9 5l7 7-7 7','stroke'],
+  chevron_left:['M15 5l-7 7 7 7','stroke'],
+  menu:['M3 6h18M3 12h18M3 18h18','stroke'],
+  close:['M6 6l12 12M18 6L6 18','stroke'],
+  arrow_back:['M15 5l-7 7 7 7','stroke']
+};
+function icon(name, size, cls, color){
+  if(cls && /^#|^var\(/.test(cls) && !color){ color = cls; cls = ''; }
+  const it = ICONS[name];
+  const s = size || 24;
+  const st = color ? 'color:'+color+';' : '';
+  if(!it) return `<span class="ico" style="width:${s}px;height:${s}px;${st}"></span>`;
+  const stroke = it[1] === 'stroke';
+  const body = it[0].split('M').filter(Boolean).map(d=>`<path d="M${d}"${stroke?' fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"':''}/>`).join('');
+  return `<svg class="ico ${cls||''}" viewBox="0 0 24 24" width="${s}" height="${s}" style="${st}" aria-hidden="true"${stroke?'':' fill="currentColor"'}>${body}</svg>`;
+}
+
+
 /* ---------- router ---------- */
 const routes=[];
 function register(re, fn){ routes.push({re, fn}); }
@@ -358,11 +437,13 @@ function parse(hash){
 function go(hash){
   if(location.hash === hash) render(); else location.hash = hash;
 }
-function setHeader(title, back){
+function setHeader(title, back, onSearch){
   el('#title').textContent = title;
   el('#btn-back').classList.toggle('hidden', !back);
   el('#btn-menu').classList.toggle('hidden', !!back);
   el('#btn-back').onclick = ()=> back ? history.back() : go('#/');
+  const sb = el('#btn-search');
+  if(sb){ sb.classList.toggle('hidden', !onSearch); sb.onclick = onSearch || null; }
 }
 function loadScreensB(){
   if(window.__screensBLoaded) return Promise.resolve();
@@ -398,7 +479,7 @@ async function render(){
   try{ out = await match.fn(...params); }
   catch(err){ out = {title:'خطأ', html:'<div class="empty">حصل خطأ في الشاشة: '+esc(err.message)+'</div>'}; }
   if(!out) return;
-  setHeader(out.title || 'رفيق حفظ السنة', out.back || null);
+  setHeader(out.title || 'رفيق حفظ السنة', out.back || null, out.search || null);
   view.innerHTML = '<div class="rwrap">'+out.html+'</div>';
   const root = view.firstElementChild;
   if(out.mount) out.mount(root);
@@ -414,8 +495,45 @@ function applyColors(){
 }
 
 /* ---------- drawer ---------- */
+
+function buildDrawer(){
+  const d = el('#drawer');
+  if(!d || d.getAttribute('data-built')) return;
+  const items = [
+    ['home','الرئيسية','#455A64','#/'],
+    ['library_books','تصفح وقراءة المجلدات','#00695C','#/browse'],
+    ['send','روابط مهمة (الصوتيات والشروح)','#229ED9','#/links'],
+    ['check','تسجيل الحفظ أو المراجعة','mem','#/actions'],
+    ['date_range','جدول المراجعة','sub','#/review'],
+    ['folder','الملفات','#00695C','#/files'],
+    ['settings','إعدادات','#6D4C41','#/settings'],
+    ['calendar_month','تقدير تاريخ الختم','#C62828','#/khatm'],
+    ['menu_book','فضل حفظ السنة','#5D4037','#/merits'],
+    ['star','تقييم البرنامج','#F9A825','rate'],
+    ['share','ارسال البرنامج','#C62828','share']
+  ];
+  d.innerHTML = '<div class="dr-head">رفيق حفظ السُّنَّة</div>' + items.map(([ic,label,tint,go])=>{
+    const col = tint==='mem'? 'var(--mem)' : tint==='sub'? 'var(--sub)' : tint;
+    return `<a class="dr-i" data-nav="${go}">${icon(ic,26,'',col)}<span>${label}</span></a>`;
+  }).join('');
+  d.setAttribute('data-built','1');
+  d.addEventListener('click', e=>{
+    const a = e.target.closest('[data-nav]'); if(!a) return;
+    const go = a.getAttribute('data-nav');
+    el('#drawer-wrap').hidden = true;
+    if(go==='rate'){ window.open('https://play.google.com/store/apps/details?id=com.hazem.rafiqalsunnah','_blank'); return; }
+    if(go==='share'){
+      const data={title:'رفيق حفظ السنة', text:'رفيق حفظ السنة — حفظ ومراجعة السنة النبوية', url:location.href};
+      if(navigator.share) navigator.share(data).catch(()=>{}); else { navigator.clipboard && navigator.clipboard.writeText(location.href); toast('اتنسخ اللينك'); }
+      return;
+    }
+    setTimeout(()=>go_route(go),0);
+  });
+}
+function go_route(h){ go(h); }
 function initDrawer(){
   const wrap = el('#drawer-wrap');
+  buildDrawer();
   el('#btn-menu').onclick = ()=>{ wrap.hidden = false; };
   wrap.addEventListener('click', e=>{
     if(e.target.closest('[data-close-drawer]') || e.target.closest('[data-go]')){
@@ -442,14 +560,95 @@ function seedDemo(){
   save();
 }
 
+
+
+/* ---------------- offline والتحديثات (الشغل كله في الـservice worker) ---------------- */
+const OFF = {version:'', done:0, total:VOLS.length, ready:false, waiting:false, checked:false};
+function offBadge(){
+  const n = OFF.done, t = OFF.total || VOLS.length, pct = Math.round(n/Math.max(1,t)*100);
+  if(OFF.ready) return `<div class="off-badge ok" data-off-badge><span class="ic">✓</span><span>متاح أوفلاين — كل المجلدات محفوظة على جهازك</span></div>`;
+  if(n > 0) return `<div class="off-badge run" data-off-badge><div class="tx"><span class="ic">↓</span><span>بيتحمّل للاستخدام أوفلاين… ${ar(n)} من ${ar(t)}</span></div><i style="width:${pct}%"></i></div>`;
+  return `<div class="off-badge idle" data-off-badge><div class="tx"><span class="ic">↓</span><span>بيتجهّز للاستخدام أوفلاين… ${ar(n)} من ${ar(t)}</span></div><i style="width:0%"></i></div>`;
+}
+function refreshOffBadges(){
+  document.querySelectorAll('[data-offline-slot]').forEach(el=>{ el.innerHTML = offBadge(); });
+}
+function applyOffMsg(m){
+  if(!m || !m.type) return;
+  if(m.type === 'pv'){ OFF.done = m.done|0; OFF.total = m.total|0; OFF.ready = OFF.done >= OFF.total; refreshOffBadges(); }
+  else if(m.type === 'status'){ OFF.version = m.version || OFF.version; OFF.done = m.done|0; OFF.total = m.total|0; OFF.ready = OFF.done >= OFF.total; refreshOffBadges(); }
+  else if(m.type === 'activated'){ OFF.version = m.version || OFF.version; }
+}
+if('serviceWorker' in navigator){
+  navigator.serviceWorker.addEventListener('message', e=> applyOffMsg(e.data));
+}
+async function offRefresh(){
+  try{
+    const reg = await navigator.serviceWorker.getRegistration();
+    if(reg){
+      OFF.waiting = !!(reg.waiting && navigator.serviceWorker.controller);
+      const sw = navigator.serviceWorker.controller || reg.active;
+      if(sw){
+        const ch = new MessageChannel();
+        const got = new Promise(res=>{ ch.port1.onmessage = ev=>res(ev.data); setTimeout(()=>res(null), 2000); });
+        sw.postMessage({type:'status'}, [ch.port2]);
+        const d = await got; if(d) applyOffMsg(d);
+      }
+    }
+  }catch(_){}
+  OFF.checked = true;
+  refreshOffBadges();
+  return OFF;
+}
+function swHandle(){
+  return navigator.serviceWorker.getRegistration().then(reg => navigator.serviceWorker.controller || (reg && reg.active)).catch(()=> null);
+}
+async function clearOffline(){
+  const sw = await swHandle();
+  if(sw) sw.postMessage({type:'clear-pv'});
+  OFF.done = 0; OFF.ready = false; refreshOffBadges();
+}
+async function needVolume(n){
+  const sw = await swHandle();
+  if(sw) sw.postMessage({type:'need', n:+n});
+}
+async function precacheNow(){
+  const sw = await swHandle();
+  if(sw) sw.postMessage({type:'precache'});
+  setTimeout(offRefresh, 500);
+}
+async function applyUpdate(){
+  const reg = await navigator.serviceWorker.getRegistration().catch(()=> null);
+  if(reg && reg.waiting){
+    navigator.serviceWorker.addEventListener('controllerchange', ()=> location.reload(), {once:true});
+    reg.waiting.postMessage({type:'SKIP_WAITING'});
+  } else {
+    location.reload();
+  }
+}
+
+function bootShell(){
+  if(window.__shellBooted) return;
+  window.__shellBooted = true;
+  initDrawer();
+  document.addEventListener('click', e=>{
+    const g = e.target.closest('[data-go]');
+    if(g && !e.target.closest('.drawer')){ e.preventDefault(); go(g.getAttribute('data-go')); }
+  });
+  window.addEventListener('hashchange', render);
+  if(!location.hash) location.hash = '#/';
+  render();
+}
+
 window.R = {
   D, VOLS, TOTAL, S, save, get state(){ return S; },
   ar, pad2, isoOf, todayISO, addDays, fmtDate, daysBetween,
-  key, rec, statusOf, markMem, markRev, stats, lastMemDate, dueItems, nextReview, kitabOf, babOf, volMap,
-  el, esc, toast, confirmBox, idb,
+  key, rec, statusOf, markMem, markRev, stats, lastMemDate, dueItems, dueList, nextPlan, nextReview, kitabOf, babOf, volMap,
+  el, esc, toast, confirmBox, idb, icon,
   docxParagraphs, splitWordToVolumes, norm,
   embedded, embeddedMeta, embeddedVolume, ensureVolume, wordVolumes, loadWord, loadScreensB,
   register, go, render, applyColors, setHeader,
-  seedDemo, initDrawer, REV_STEPS
+  seedDemo, initDrawer, bootShell, REV_STEPS,
+  offBadge, offRefresh, clearOffline, precacheNow, needVolume, applyUpdate, OFF
 };
 })();

@@ -16,11 +16,14 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Reem+Kufi:wght@600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="styles.css?v=21">
+<link rel="stylesheet" href="and.css?v=21">
+<script src="tokens.js?v=5"></script>
 <script defer src="data.js?v=3"></script>
+<script defer src="books.js?v=1"></script>
 <script defer src="embedded.js?v=3"></script>
-<script defer src="core.js?v=3"></script>
-<script defer src="screens-a.js?v=3"></script>
+<script defer src="core.js?v=21"></script>
+<script defer src="screens-a.js?v=21"></script>
 <script>
 (function(){
   function fail(msg){
@@ -39,9 +42,17 @@
   setTimeout(function(){ if(document.getElementById('boot')) fail('التحميل خد وقت أطول من المتوقع.'); },20000);
   function after(){
     if('serviceWorker' in navigator && location.protocol.indexOf('http')===0){
-      navigator.serviceWorker.register('sw.js').catch(function(){});
+      navigator.serviceWorker.register('sw.js').then(function(reg){
+        reg.addEventListener('updatefound', function(){
+          var w = reg.installing; if(!w) return;
+          w.addEventListener('statechange', function(){
+            if(w.state === 'installed' && navigator.serviceWorker.controller && window.R && R.offRefresh) R.offRefresh();
+          });
+        });
+      }).catch(function(){});
     }
     setTimeout(function(){ if(window.R && window.R.loadScreensB) window.R.loadScreensB().catch(function(){}); }, 4000);
+    setTimeout(function(){ if(window.R && window.R.offRefresh) window.R.offRefresh(); }, 2000);
   }
   document.addEventListener('DOMContentLoaded', function(){
     if(!location.hash) location.hash = '#/';
@@ -64,6 +75,9 @@
         <svg viewBox="0 0 24 24" width="24" height="24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </button>
       <h1 id="title">رفيق حفظ السُّنَّة</h1>
+      <button class="ibtn hidden" id="btn-search" aria-label="بحث عن كتاب">
+        <svg viewBox="0 0 24 24" width="24" height="24"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0016 9.5 6.5 6.5 0 109.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0A4.5 4.5 0 1114 9.5 4.49 4.49 0 019.5 14z" fill="currentColor"/></svg>
+      </button>
     </header>
     <main id="view" class="view"><div class="rwrap" id="boot"><div class="empty" id="boot-msg">بنجهز البيانات…</div></div></main>
   </div>
@@ -71,24 +85,7 @@
 
 <div class="drawer-wrap" id="drawer-wrap" hidden>
   <div class="drawer-bg" data-close-drawer></div>
-  <nav class="drawer" id="drawer">
-    <div class="dr-head">
-      <img src="icon-192.png" alt="" width="38" height="38">
-      <div>
-        <div class="dr-t">رفيق حفظ السنة</div>
-        <div class="dr-s">نسخة الويب · v1.0</div>
-      </div>
-    </div>
-    <a class="dr-i" data-go="#/"><span>الرئيسية</span><b>⌂</b></a>
-    <a class="dr-i" data-go="#/actions"><span>تسجيل حفظ أو مراجعة</span><b>✓</b></a>
-    <a class="dr-i" data-go="#/grid"><span>شبكة المجلدات</span><b>▦</b></a>
-    <a class="dr-i" data-go="#/browse"><span>تصفح وقراءة المجلدات</span><b>❐</b></a>
-    <a class="dr-i" data-go="#/review"><span>جدول المراجعة</span><b>☑</b></a>
-    <a class="dr-i" data-go="#/khatm"><span>تقدير تاريخ الختم</span><b>◷</b></a>
-    <a class="dr-i" data-go="#/narrator"><span>من الراوي</span><b>☺</b></a>
-    <a class="dr-i" data-go="#/links"><span>روابط مهمة</span><b>➤</b></a>
-    <a class="dr-i" data-go="#/settings"><span>الإعدادات</span><b>⚙</b></a>
-  </nav>
+  <nav class="drawer" id="drawer"></nav>
 </div>
 
 <div class="modal-wrap" id="modal" hidden>
