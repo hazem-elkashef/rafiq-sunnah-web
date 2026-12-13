@@ -182,7 +182,9 @@ var ICON = {
   folder:'M10 4H4a2 2 0 00-2 2v12a2 2 0 002 2h16a2 2 0 002-2V8a2 2 0 00-2-2h-8z',
   clock:'M12 2a10 10 0 100 20 10 10 0 000-20zm0 18a8 8 0 110-16 8 8 0 010 16zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67V7z',
   people:'M12 12a4 4 0 100-8 4 4 0 000 8zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z',
-  chart:'M4 20h16v2H4zM7 10h3v8H7zM12 4h3v14h-3zM17 13h3v5h-3z'
+  chart:'M4 20h16v2H4zM7 10h3v8H7zM12 4h3v14h-3zM17 13h3v5h-3z',
+  calendar:'M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2V6a2 2 0 00-2-2zm0 16H5V9h14v11z',
+  share:'M18 16a3 3 0 00-2.2 1l-6.1-3.6a3 3 0 000-1.6l6.1-3.6A3 3 0 1014 6l-6 3.6a3 3 0 100 4.8l6 3.6A3 3 0 1018 16z'
 };
 var STROKE = {menu:1, back:1, list:1};
 function icon(name, size, cls){
@@ -224,18 +226,20 @@ function appbar(title, opts){
 function openDrawer(){
   var d = el('drawer');
   var items = [
-    ['home', 'الرئيسية', 'home', 1],
-    ['track', 'تسجيل ومتابعة الحفظ', 'check', 1],
-    ['books', 'الكتب الثلاثة', 'book', 1],
-    ['schedule', 'جدول المراجعة', 'clock', 1],
-    ['rawi', 'من الراوي', 'people', 1],
-    ['estimator', 'تقدير الختم', 'chart', 0],
-    ['settings', 'الإعدادات', 'settings', 1]
+    ['home', 'الرئيسية', 'home', '#455A64'],
+    ['readpick', 'القراءة والحفظ', 'book', '#5D4037'],
+    ['track', 'تسجيل حفظ أو مراجعة', 'check', 'var(--mem)'],
+    ['rawi', 'من الراوي', 'people', '#6A1B9A'],
+    ['books', 'كتبي', 'folder', 'var(--mem)'],
+    ['schedule', 'جدول المراجعة', 'clock', 'var(--sub)'],
+    ['estimator', 'تقدير تاريخ الختم', 'calendar', '#C62828'],
+    ['settings', 'الإعدادات', 'settings', '#6D4C41'],
+    ['share', 'مشاركة التطبيق', 'share', '#C62828']
   ];
   d.innerHTML = '<div class="dr-head">رفيق حفظ السُّنَّة</div>' + items.map(function(it){
-    return '<button class="dr-i" ' + (it[3] ? 'data-go="#/' + it[0] + '"' : 'disabled style="opacity:.45"') + '>' +
-      icon(it[2], 22) + '<span>' + it[1] + '</span>' +
-      (it[3] ? '' : '<span style="margin-inline-start:auto;font-size:11px;color:var(--sub)">قريبًا</span>') + '</button>';
+    return '<button class="dr-i" data-go="#/' + it[0] + '">' +
+      '<span class="dr-ic" style="color:' + it[3] + '">' + icon(it[2], 26) + '</span>' +
+      '<span class="dr-t2">' + it[1] + '</span></button>';
   }).join('');
   el('drawer-wrap').hidden = false;
   Array.prototype.forEach.call(d.querySelectorAll('[data-go]'), function(b){
@@ -653,7 +657,9 @@ var ICON = {
   folder:'M10 4H4a2 2 0 00-2 2v12a2 2 0 002 2h16a2 2 0 002-2V8a2 2 0 00-2-2h-8z',
   clock:'M12 2a10 10 0 100 20 10 10 0 000-20zm0 18a8 8 0 110-16 8 8 0 010 16zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67V7z',
   people:'M12 12a4 4 0 100-8 4 4 0 000 8zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z',
-  chart:'M4 20h16v2H4zM7 10h3v8H7zM12 4h3v14h-3zM17 13h3v5h-3z'
+  chart:'M4 20h16v2H4zM7 10h3v8H7zM12 4h3v14h-3zM17 13h3v5h-3z',
+  calendar:'M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2V6a2 2 0 00-2-2zm0 16H5V9h14v11z',
+  share:'M18 16a3 3 0 00-2.2 1l-6.1-3.6a3 3 0 000-1.6l6.1-3.6A3 3 0 1014 6l-6 3.6a3 3 0 100 4.8l6 3.6A3 3 0 1018 16z'
 };
 var STROKE = {menu:1, back:1, list:1};
 function icon(name, size, cls){
@@ -692,27 +698,7 @@ function appbar(title, opts){
   var ab = el('btn-act');
   if(ab && opts.action) ab.onclick = opts.onAction;
 }
-function openDrawer(){
-  var d = el('drawer');
-  var items = [
-    ['home', 'الرئيسية', 'home', 1],
-    ['track', 'تسجيل ومتابعة الحفظ', 'check', 1],
-    ['books', 'الكتب الثلاثة', 'book', 1],
-    ['schedule', 'جدول المراجعة', 'clock', 1],
-    ['rawi', 'من الراوي', 'people', 1],
-    ['estimator', 'تقدير الختم', 'chart', 0],
-    ['settings', 'الإعدادات', 'settings', 1]
-  ];
-  d.innerHTML = '<div class="dr-head">رفيق حفظ السُّنَّة</div>' + items.map(function(it){
-    return '<button class="dr-i" ' + (it[3] ? 'data-go="#/' + it[0] + '"' : 'disabled style="opacity:.45"') + '>' +
-      icon(it[2], 22) + '<span>' + it[1] + '</span>' +
-      (it[3] ? '' : '<span style="margin-inline-start:auto;font-size:11px;color:var(--sub)">قريبًا</span>') + '</button>';
-  }).join('');
-  el('drawer-wrap').hidden = false;
-  Array.prototype.forEach.call(d.querySelectorAll('[data-go]'), function(b){
-    b.onclick = function(){ closeDrawer(); go(b.getAttribute('data-go')); };
-  });
-}
+
 function closeDrawer(){ el('drawer-wrap').hidden = true; }
 
 /* ---------- الرئيسية ---------- */
@@ -1271,60 +1257,249 @@ function wireFolders(){
   });
 }
 
-/* ---------- الإعدادات الكاملة ---------- */
+/* ---------- الإعدادات: نفس شاشة التطبيق ---------- */
 var VERSION = '1.4.66';
+function gv(k, d){ return (S[k] === undefined || S[k] === null) ? d : S[k]; }
+function sv(k, v){ S[k] = v; save(); render(); }
+function rowHTML(o){
+  return '<div class="arow"' + (o.act ? ' data-act="' + o.act + '"' : '') + '>' +
+    (o.icon ? '<span class="ic" style="color:' + o.tint + '">' + icon(o.icon, 17) + '</span>' : '') +
+    '<span class="l">' + esc(o.label) + '</span>' +
+    (o.value != null ? '<span class="v">' + o.value + '</span>' : '') +
+    (o.trail || '') + '</div>';
+}
+function chk(on){ return '<span class="chk' + (on ? ' on' : '') + '">' + (on ? '✓' : '') + '</span>'; }
+function dotsHTML(colors, sel, act){
+  return '<span class="dots">' + colors.map(function(c, i){
+    return '<button data-' + act + '="' + i + '" style="width:22px;height:22px;border-radius:50%;border:2px solid ' + (i === sel ? 'var(--text)' : 'var(--line)') + ';background:' + c + '"></button>';
+  }).join('') + '</span>';
+}
+var DAYBG = ['#FFFFFF','#F8F2E4','#F2F2F0','#EDF3ED'];
+var DAYNAMES = ['أبيض','ورقي','رمادي','أخضر فاتح'];
+var NIGHTBG = ['#0E1A14','#08110C'];
+var NIGHTNAMES = ['أخضر ليلي','أسود'];
 function settingsScreen(){
-  var T = window.T ? window.T.current() : {mode:'day', bgDay:1, bgNight:0};
-  var modes = [['day', 'نهاري'], ['night', 'ليلي'], ['system', 'حسب النظام']];
+  var T = window.T ? window.T.current() : {mode:'day', bgDay:1, bgNight:0, mem:'#498D3A', miss:'#D32F2F', none:'#555555'};
+  var modeLabel = T.mode === 'night' ? 'ليلي' : (T.mode === 'system' ? 'حسب النظام' : 'نهاري');
   var h = '';
-  h += '<div class="asec"><div class="asec-t">وحدة الحفظ</div><div class="asec-body">' +
-    [['hadith', 'بالحديث'], ['page', 'بصفحة التطبيق']].map(function(u){
-      return '<div class="arow" data-unit="' + u[0] + '"><div class="l">' + u[1] + '</div><div class="v">' + (S.unit === u[0] ? '✓' : '') + '</div></div>';
-    }).join('') +
-    '<div class="arow" id="set-per"><div class="l">عدد الأحاديث في صفحة التطبيق</div><div class="v">' + ar(S.perPage) + '</div></div>' +
-    '<div class="arow" id="set-iv"><div class="l">مدة المراجعة الافتراضية</div><div class="v">' + ivLabel(S.interval) + '</div></div>' +
+  h += '<div class="asec"><div class="asec-t">الملف الشخصي</div><div class="asec-body">' +
+    rowHTML({label:'اسم المستخدم', value: S.userName ? esc(S.userName) : 'لم يُحدَّد', icon:'people', tint:'#455A64', act:'name'}) +
+    '</div></div>';
+
+  h += '<div class="asec"><div class="asec-t">إعدادات</div><div class="asec-body">' +
+    rowHTML({label:'نمط التسجيل', value: gv('mode','المجلد'), icon:'list', tint:'#00695C', act:'mode'}) +
+    rowHTML({label:'مدة المراجعة', value: ivLabel(S.interval), icon:'calendar', tint:'#1565C0', act:'iv'}) +
+    rowHTML({label:'وحدة الحفظ', value: (S.unit === 'page' ? 'الصفحة' : 'الحديث'), icon:'book', tint:'#00695C', act:'unit'}) +
+    rowHTML({label:'سطور صفحة الوورد', value: ar(gv('lines',25)) + ' سطر', icon:'list', tint:'#5D4037', act:'lines'}) +
+    rowHTML({label:'قبل الميعاد بيوم', icon:'clock', tint:'#6D4C41', act:'rembefore', trail: chk(!!gv('remBefore',false))}) +
+    '</div></div>';
+
+  var notifOn = !!gv('reminderOn', false);
+  h += '<div class="asec"><div class="asec-t">تنبيهات</div><div class="asec-body">' +
+    rowHTML({label:'تفعيل التنبيهات', icon:'notifications', tint:'#F9A825', act:'notif', trail: chk(notifOn)}) +
+    rowHTML({label:'وقت التنبيه', icon:'clock', tint:'#1565C0', act:'hour',
+      trail:'<span class="v" style="font-size:22px;font-weight:700;color:var(--mem)">' + hourLabel(gv('hour',8)) + '</span>'}) +
+    rowHTML({label:'استثناء من تحسين البطارية', value: 'غير مُستثنى', icon:'clock', tint:'#2E7D32', act:'battery'}) +
+    '</div><div class="hint" style="text-align:right;margin:6px 18px 0">بعض الأجهزة تؤخّر التنبيهات لتوفير البطارية؛ الاستثناء يجعلها تصل في وقتها. اختياري.</div></div>';
+
+  h += '<div class="asec"><div class="asec-t">اللغة</div><div class="asec-body">' +
+    rowHTML({label:'لغة الإظهار', value:'العربية', icon:'translate', tint:'#00695C'}) +
     '</div></div>';
 
   h += '<div class="asec"><div class="asec-t">المظهر</div><div class="asec-body">' +
-    modes.map(function(m){
-      return '<div class="arow" data-mode="' + m[0] + '"><div class="l">' + m[1] + '</div><div class="v">' + (T.mode === m[0] ? '✓' : '') + '</div></div>';
-    }).join('') +
-    '<div class="arow"><div class="l">لون الخلفية</div><div class="v"><div class="dots" id="bg-dots">' +
-    [0,1,2,3].map(function(i){
-      return '<button class="bgdot' + (T.bgDay === i ? ' on' : '') + '" data-bg="' + i + '" style="width:26px;height:26px;border-radius:50%;border:2px solid var(--line);cursor:pointer;background:' + ['#FFFFFF','#F8F2E4','#F2F2F0','#EDF3ED'][i] + '"></button>';
-    }).join('') + '</div></div></div>' +
+    rowHTML({label:'الوضع', value: modeLabel, icon:'settings', tint:'#6A1B9A', act:'theme'}) +
+    rowHTML({label:'خلفية النهاري', value: DAYNAMES[T.bgDay|0], icon:'palette', tint:'#F39C12', trail: dotsHTML(DAYBG, T.bgDay|0, 'bgday')}) +
+    rowHTML({label:'خلفية الليلي', value: NIGHTNAMES[T.bgNight|0], icon:'settings', tint:'#283593', trail: dotsHTML(NIGHTBG, T.bgNight|0, 'bgnight')}) +
+    rowHTML({label:'حجم خط التطبيق', value: ar(gv('appFont',100)) + '٪', icon:'list', tint:'#00695C', act:'appfont'}) +
+    rowHTML({label:'لون خط التطبيق', value: ['أسود','بني','أزرق','أخضر'][gv('appInk',0)|0], icon:'palette', tint:'#5D4037', act:'appink'}) +
     '</div></div>';
 
-  h += '<div class="asec"><div class="asec-t">الألوان</div><div class="asec-body">' +
-    '<div class="arow"><div class="l">المحفوظ</div><div class="v"><div class="dots" id="mem-dots">' +
-    ['#498D3A','#2E7D32','#00695C','#1565C0'].map(function(c){
-      return '<button data-mem="' + c + '" style="width:26px;height:26px;border-radius:50%;border:2px solid var(--line);cursor:pointer;background:' + c + '"></button>';
-    }).join('') + '</div></div></div>' +
-    '<div class="arow"><div class="l">يحتاج مراجعة</div><div class="v"><div class="dots" id="miss-dots">' +
-    ['#D32F2F','#C62828','#E65100','#AD1457'].map(function(c){
-      return '<button data-miss="' + c + '" style="width:26px;height:26px;border-radius:50%;border:2px solid var(--line);cursor:pointer;background:' + c + '"></button>';
-    }).join('') + '</div></div></div>' +
+  h += '<div class="asec"><div class="asec-t">تعديل الألوان</div><div class="asec-body">' +
+    rowHTML({label:'لون المحفوظ', icon:'palette', tint:'var(--mem)', trail:'<button data-cpick="mem" style="width:22px;height:22px;border-radius:50%;border:2px solid var(--line);background:' + T.mem + '"></button>'}) +
+    rowHTML({label:'لون يحتاج مراجعة', icon:'palette', tint:'var(--miss)', trail:'<button data-cpick="miss" style="width:22px;height:22px;border-radius:50%;border:2px solid var(--line);background:' + T.miss + '"></button>'}) +
+    rowHTML({label:'لون غير المحفوظ', icon:'palette', tint:'var(--none)', trail:'<button data-cpick="none" style="width:22px;height:22px;border-radius:50%;border:2px solid var(--line);background:' + T.none + '"></button>'}) +
     '</div></div>';
 
-  h += '<div class="asec"><div class="asec-t">الخط والقراءة</div><div class="asec-body">' +
-    '<div class="arow" id="set-fs"><div class="l">حجم الخط في القارئ</div><div class="v">' + ar(S.fontSize) + '</div></div>' +
-    '<div class="arow" id="set-name"><div class="l">اسمك في التحية</div><div class="v">' + (S.userName ? esc(S.userName) : 'غير محدد') + '</div></div>' +
+  h += '<div class="asec"><div class="asec-t">عرض ملف الوورد</div><div class="asec-body">' +
+    rowHTML({label:'حجم خط الملف', value: ar(S.fontSize) + ' · ' + ['ورقي','أبيض','ليلي'][S.paper|0], icon:'book', tint:'#5D4037', act:'wordstyle'}) +
     '</div></div>';
 
-  h += '<div class="asec"><div class="asec-t">النسخ الاحتياطي</div><div class="asec-body">' +
-    '<div class="arow" id="exp"><div class="l">تصدير نسخة (ملف)</div><div class="v">حفظ</div></div>' +
-    '<div class="arow" id="imp"><div class="l">استعادة من ملف</div><div class="v">فتح</div></div>' +
-    '<div class="arow" id="wipe"><div class="l" style="color:var(--miss)">مسح كل التسجيلات</div><div class="v">' + ar(Object.keys(S.recs || {}).length) + '</div></div>' +
+  h += '<div class="asec"><div class="asec-t">المزيد</div><div class="asec-body">' +
+    rowHTML({label:'الملفات والنسخ الاحتياطي', value:'استيراد، نسخة احتياطية، استرجاع', icon:'folder', tint:'#00695C', act:'files'}) +
+    rowHTML({label:'تقييم البرنامج', value:'افتح صفحة المتجر', icon:'check', tint:'#F9A825', act:'rate'}) +
     '</div></div>';
 
   h += '<div class="asec"><div class="asec-t">حول التطبيق</div><div class="asec-body">' +
-    '<div class="arow"><div class="l">إصدار التطبيق</div><div class="v">' + VERSION + ' (٨٣)</div></div>' +
-    '<div class="arow"><div class="l">نسخة الويب</div><div class="v">' + VERSION + '</div></div>' +
+    rowHTML({label:'إصدار التطبيق', value: VERSION + ' (' + ar(83) + ')', icon:'settings', tint:'#5D4037'}) +
+    rowHTML({label:'التواصل مع المطور', value:'واتساب · البريد', icon:'people', tint:'#1565C0', act:'contact'}) +
+    rowHTML({label:'المصادر والرخص', icon:'book', tint:'#6D4C41', act:'sources'}) +
+    rowHTML({label:'سياسة الخصوصية', icon:'check', tint:'#37474F', act:'privacy'}) +
     '</div></div>';
   return h;
 }
+function hourLabel(h){ var s = h < 12 ? 'ص' : 'م'; var x = h % 12; if(x === 0) x = 12; return ar(x) + ':٠٠ ' + s; }
+
+function wireSettings(){
+  var view = el('view');
+  function on(act, fn){ Array.prototype.forEach.call(view.querySelectorAll('[data-act="' + act + '"]'), function(b){ b.onclick = fn; }); }
+  on('name', function(){
+    openDlg('<div class="dlg-t">اسم المستخدم</div><input class="sd-in" id="name-in" value="' + esc(S.userName) + '">' +
+      '<div class="dlg-a"><button class="btn ghost" data-close>إلغاء</button><button class="btn green" id="name-ok">حفظ</button></div>');
+    el('name-ok').onclick = function(){ S.userName = el('name-in').value.trim(); save(); closeDlg(); render(); };
+  });
+  on('mode', function(){
+    chooseDialog('نمط التسجيل', [['المجلد','المجلد'],['الكتاب','الكتاب']], gv('mode','المجلد'), function(v){ sv('mode', v); });
+  });
+  on('iv', function(){ intervalDialog(function(d){ S.interval = d; save(); render(); }); });
+  on('unit', function(){
+    chooseDialog('وحدة الحفظ', [['hadith','الحديث'],['page','صفحة التطبيق (١٠ أحاديث)']], S.unit === 'page' ? 'page' : 'hadith', function(v){ S.unit = v; save(); render(); });
+  });
+  on('lines', function(){
+    var presets = [15,20,25,30,35,40,50], cur = gv('lines',25), i = presets.indexOf(cur);
+    sv('lines', presets[(i < 0 ? 2 : (i + 1) % presets.length)]);
+  });
+  on('rembefore', function(){ sv('remBefore', !gv('remBefore', false)); });
+  on('notif', function(){
+    var on2 = !gv('reminderOn', false);
+    if(on2 && window.Notification && Notification.permission === 'default'){
+      Notification.requestPermission().then(function(){ S.reminderOn = true; save(); render(); });
+      return;
+    }
+    sv('reminderOn', on2);
+  });
+  on('hour', function(){
+    var hours = [];
+    for(var i = 0; i < 24; i++) hours.push([String(i), hourLabel(i)]);
+    chooseDialog('وقت التنبيه', hours, String(gv('hour',8)), function(v){ sv('hour', +v); });
+  });
+  on('battery', function(){
+    openDlg('<div class="dlg-t">تحسين البطارية</div><div class="dlg-sub">ده إعداد بتاع أندرويد. على الآيفون التنبيهات بتوصل من النظام من غير استثناء، فالصف ده مالوش معنى في المتصفح.</div>' +
+      '<div class="dlg-a"><button class="btn ghost" data-close>تمام</button></div>');
+  });
+  on('theme', function(){
+    chooseDialog('الوضع', [['day','نهاري'],['night','ليلي'],['system','حسب النظام']], (window.T ? window.T.current().mode : 'day'), function(v){
+      if(window.T) window.T.set({mode:v}); render();
+    });
+  });
+  Array.prototype.forEach.call(view.querySelectorAll('[data-bgday]'), function(b){
+    b.onclick = function(){ if(window.T) window.T.set({bgDay:+b.getAttribute('data-bgday')}); render(); };
+  });
+  Array.prototype.forEach.call(view.querySelectorAll('[data-bgnight]'), function(b){
+    b.onclick = function(){ if(window.T) window.T.set({bgNight:+b.getAttribute('data-bgnight')}); render(); };
+  });
+  on('appfont', function(){
+    var steps = [85,100,110,120,130,140], cur = gv('appFont',100), i = steps.indexOf(cur);
+    var next = steps[i < 0 ? 1 : (i + 1) % steps.length];
+    S.appFont = next; save();
+    document.documentElement.style.fontSize = (next / 100 * 16) + 'px';
+    render();
+  });
+  on('appink', function(){
+    var cur = gv('appInk',0), next = (cur + 1) % 4;
+    S.appInk = next; save();
+    var inks = ['#212121','#3E2723','#0D47A1','#1B5E20'];
+    document.documentElement.style.setProperty('--text', inks[next]);
+    render();
+  });
+  Array.prototype.forEach.call(view.querySelectorAll('[data-cpick]'), function(b){
+    b.onclick = function(){
+      var which = b.getAttribute('data-cpick');
+      var opts = which === 'mem' ? ['#498D3A','#2E7D32','#00695C','#1565C0']
+        : which === 'miss' ? ['#D32F2F','#C62828','#E65100','#AD1457']
+        : ['#555555','#424242','#616161','#757575'];
+      openDlg('<div class="dlg-t">اختر اللون</div><div class="dots" style="justify-content:center;margin-top:12px">' +
+        opts.map(function(c){ return '<button data-setcol="' + which + '|' + c + '" style="width:34px;height:34px;border-radius:50%;border:2px solid var(--line);background:' + c + '"></button>'; }).join('') +
+        '</div><div class="dlg-a"><button class="btn ghost" data-close>إلغاء</button></div>');
+      Array.prototype.forEach.call(el('dlg').querySelectorAll('[data-setcol]'), function(x){
+        x.onclick = function(){
+          var parts = x.getAttribute('data-setcol').split('|');
+          var o = {}; o[parts[0]] = parts[1];
+          if(window.T) window.T.set(o);
+          closeDlg(); render();
+        };
+      });
+    };
+  });
+  on('wordstyle', function(){ go('#/read/' + (BOOKS[0] ? BOOKS[0].v : 1) + '/1'); });
+  on('files', function(){ filesDialog(); });
+  on('rate', function(){ window.open('https://play.google.com/store/apps/details?id=com.hazem.rafiqalsunnah', '_blank'); });
+  on('contact', function(){
+    openDlg('<div class="dlg-t">التواصل مع المطور</div><div class="dlg-sub">واتساب · البريد</div>' +
+      '<div class="dlg-a"><button class="btn ghost" data-close>إغلاق</button></div>');
+  });
+  on('sources', function(){
+    openDlg('<div class="dlg-t">المصادر والرخص</div><div class="dlg-sub">الأربعون النووية · رياض الصالحين · عمدة الأحكام — من دار الإسلام. خط Cairo برخصة SIL OFL 1.1، وخطا Amiri وNoto بترخيص Apache/OFL.</div>' +
+      '<div class="dlg-a"><button class="btn ghost" data-close>إغلاق</button></div>');
+  });
+  on('privacy', function(){
+    openDlg('<div class="dlg-t">سياسة الخصوصية</div><div class="dlg-sub">كل بياناتك (الحفظ والمراجعة والمجلدات) محفوظة على جهازك وحده. مفيش حساب ولا سيرفر ولا إرسال لأي بيانات.</div>' +
+      '<div class="dlg-a"><button class="btn ghost" data-close>إغلاق</button></div>');
+  });
+}
+function chooseDialog(title, pairs, current, cb){
+  openDlg('<div class="dlg-t">' + esc(title) + '</div>' +
+    pairs.map(function(pr){
+      return '<div class="sd-r" data-choice="' + pr[0] + '"><div class="n">' + esc(pr[1]) + (String(pr[0]) === String(current) ? ' ✓' : '') + '</div></div>';
+    }).join('') + '<div class="dlg-a"><button class="btn ghost" data-close>إغلاق</button></div>');
+  Array.prototype.forEach.call(el('dlg').querySelectorAll('[data-choice]'), function(b){
+    b.onclick = function(){ closeDlg(); cb(b.getAttribute('data-choice')); };
+  });
+}
+function filesDialog(){
+  openDlg('<div class="dlg-t">الملفات والنسخ الاحتياطي</div>' +
+    '<div class="sd-r" id="f-exp"><div class="n">تصدير نسخة احتياطية</div><div class="m">ملف JSON فيه الحفظ والمراجعة والمجلدات</div></div>' +
+    '<div class="sd-r" id="f-imp"><div class="n">استرجاع من ملف</div><div class="m">اختار ملف النسخة</div></div>' +
+    '<div class="dlg-a"><button class="btn ghost" data-close>إغلاق</button></div>');
+  el('f-exp').onclick = function(){
+    var blob = new Blob([JSON.stringify({app:'rafiq', version:VERSION, at:Date.now(), state:S})], {type:'application/json'});
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'rafiq-backup-' + new Date().toISOString().slice(0,10) + '.json';
+    a.click(); closeDlg(); toast('اتنزل ملف النسخة');
+  };
+  el('f-imp').onclick = function(){
+    var inp = document.createElement('input');
+    inp.type = 'file'; inp.accept = '.json,application/json';
+    inp.onchange = function(){
+      var f = inp.files[0]; if(!f) return;
+      var rd = new FileReader();
+      rd.onload = function(){
+        try{
+          var d = JSON.parse(rd.result), st = d.state || d;
+          if(!st || !st.recs) throw new Error('bad');
+          S.recs = st.recs; if(st.folders) S.folders = st.folders;
+          if(st.quiz) S.quiz = st.quiz; if(st.rawi) S.rawi = st.rawi;
+          save(); closeDlg(); render(); toast('اتستعادت النسخة');
+        }catch(e){ toast('الملف مش نسخة صحيحة'); }
+      };
+      rd.readAsText(f);
+    };
+    inp.click();
+  };
+}
 
 
+/* ---------- القراءة والحفظ ---------- */
+function readPickScreen(){
+  var h = '<div class="a-cards" style="padding-top:6px">';
+  BOOKS.forEach(function(bk){
+    var last = S.last[String(bk.v)] || 0;
+    h += '<button class="a-big" data-read="' + bk.v + '">' +
+      '<div class="ic" style="background:var(--mem12);color:var(--mem)">' + icon('book', 22) + '</div>' +
+      '<div class="tx"><div class="tt" style="color:var(--mem)">' + esc(bk.name) + '</div>' +
+      '<div class="ss">' + ar(bk.n) + ' حديثًا' + (last ? ' · آخر موضع: الحديث ' + ar(last) : '') + '</div></div>' +
+      '<div class="ar">‹</div></button>';
+  });
+  h += '</div>';
+  return h;
+}
+function shareApp(){
+  var txt = 'رفيق حفظ السُّنَّة — تطبيق لمتابعة حفظك ومراجعتك للحديث، ومعه ثلاثة كتب مشكولة: الأربعون النووية، ورياض الصالحين، وعمدة الأحكام.\n' +
+    'للتحميل: https://rafiq-sunnah-apk.hazem-elkashef.workers.dev/rafiq.apk';
+  if(navigator.share){ navigator.share({text:txt}).catch(function(){}); return; }
+  if(navigator.clipboard){ navigator.clipboard.writeText(txt).then(function(){ toast('اتنسخ النص'); }); return; }
+  toast('المشاركة مش متاحة هنا');
+}
 
 /* ---------- التوجيه ---------- */
 function render(){
@@ -1391,6 +1566,19 @@ function render(){
     if(ag) ag.onclick = function(){ startQuiz(QZ.v, -1); };
     var bk = el('qz-back');
     if(bk) bk.onclick = function(){ QZ = null; go('#/rawi'); };
+  } else if(r.name === 'readpick'){
+    appbar('القراءة والحفظ', {back:function(){ go('#/'); }});
+    view.innerHTML = readPickScreen();
+    Array.prototype.forEach.call(view.querySelectorAll('[data-read]'), function(b){
+      b.onclick = function(){ go('#/read/' + b.getAttribute('data-read') + '/1'); };
+    });
+  } else if(r.name === 'estimator'){
+    appbar('تقدير تاريخ الختم', {back:function(){ go('#/'); }});
+    view.innerHTML = '<div class="empty" style="margin:16px">تقدير تاريخ الختم جاي في المرحلة الجاية.</div>';
+  } else if(r.name === 'share'){
+    appbar('مشاركة التطبيق', {back:function(){ go('#/'); }});
+    shareApp();
+    view.innerHTML = '<div class="empty" style="margin:16px">اختار طريقة المشاركة من نافذة المشاركة.</div>';
   } else if(r.name === 'list'){
     var mode = +r.p.b || 0;
     var titles = ['المحفوظ', 'يحتاج مراجعة', 'غير المحفوظ'];
@@ -1525,21 +1713,7 @@ function wireRead(v, n){
   S.last[String(v)] = n; save();
 }
 
-function wireSettings(){
-  var view = el('view');
-  Array.prototype.forEach.call(view.querySelectorAll('[data-unit]'), function(b){
-    b.onclick = function(){ S.unit = b.getAttribute('data-unit'); save(); render(); toast('اتغيرت وحدة الحفظ'); };
-  });
-  var sn = el('set-name');
-  if(sn) sn.onclick = function(){
-    openDlg('<div class="dlg-t">اسمك</div><div class="dlg-sub">يظهر في التحية على الرئيسية. سيبه فاضي لو مش عايزه.</div>' +
-      '<input class="sd-in" id="name-in" value="' + esc(S.userName) + '">' +
-      '<div class="dlg-a"><button class="btn ghost" data-close>إلغاء</button><button class="btn green" id="name-ok">حفظ</button></div>');
-    el('name-ok').onclick = function(){ S.userName = el('name-in').value.trim(); save(); closeDlg(); render(); };
-  };
-  var si = el('set-iv');
-  if(si) si.onclick = function(){ intervalDialog(function(d){ S.interval = d; save(); render(); }); };
-}
+
 
 /* ---------- النوافذ ---------- */
 function intervalDialog(cb){

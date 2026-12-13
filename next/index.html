@@ -24,7 +24,13 @@
   :root{--kufi:'Cairo','NotoKufi',Tahoma,sans-serif;--naskh:'Cairo','NotoKufi',Tahoma,sans-serif;--amiri:'AmiriR','Amiri',serif}
   body,.app,.view{font-family:'Cairo','NotoKufi',Tahoma,sans-serif}
   .hdr h1{font-family:'Cairo',Tahoma,sans-serif;font-size:23px;font-weight:700}
-  button.dr-i{border:0;background:transparent;width:100%;font-family:inherit;text-align:right;color:var(--text)}
+  button.dr-i{border:0;background:transparent;width:100%;font-family:inherit;text-align:right;color:var(--text);display:flex;align-items:center;gap:16px;padding:15px 16px}
+  .drawer{left:0;right:auto;width:300px;max-width:300px;padding-top:30px;background:var(--card);box-shadow:4px 0 12px rgba(0,0,0,.18)}
+  .drawer .dr-head{padding:14px 16px;font-size:20px;font-weight:700;color:var(--mem);font-family:'Cairo',Tahoma,sans-serif}
+  .dr-ic{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;flex:0 0 26px}
+  .dr-t2{font-size:17px;color:var(--text)}
+  .arow .ic{display:inline-flex;align-items:center;justify-content:center;width:17px;height:17px;flex:0 0 17px}
+  .arow .ic svg{width:17px;height:17px}
   button.dr-i:disabled{cursor:default}
   button.a-big,button.a-narr,button.a-line{font-family:inherit}
   .a-big .tx{text-align:right}
