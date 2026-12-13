@@ -1,6 +1,6 @@
 /* رفيق حفظ السنة — service worker
    النسخة بتتبدّل كلها مرة واحدة: الكاش الجديد يتكوّن كامل قبل التفعيل، والقديم يفضل شغال لحد ما الجديد يخلص. */
-const VERSION = '3.2';
+const VERSION = '3.1';
 const CACHE = 'rafiq-web-' + VERSION;
 const SHELL = [
   './', 'index.html', 'styles.css', 'and.css', 'tokens.js', 'books.js', 'app.js',

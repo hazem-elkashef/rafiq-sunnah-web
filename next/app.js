@@ -165,7 +165,8 @@ function ivLabel(d){
   if(d <= 0) return 'المراجعة منتهية';
   if(d === 1) return 'يوم واحد';
   if(d === 2) return 'يومان';
-  return ar(d) + ' يومًا';
+  if(d >= 3 && d <= 10) return ar(d) + ' أيام';
+  return ar(d) + ' يوم';
 }
 
 var ICON = {
@@ -184,6 +185,10 @@ var ICON = {
   people:'M12 12a4 4 0 100-8 4 4 0 000 8zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z',
   chart:'M4 20h16v2H4zM7 10h3v8H7zM12 4h3v14h-3zM17 13h3v5h-3z',
   calendar:'M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2V6a2 2 0 00-2-2zm0 16H5V9h14v11z',
+  edit:'M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 000-1.41l-2.34-2.34a1 1 0 00-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z',
+  bell:'M12 22a2 2 0 002-2h-4a2 2 0 002 2zm6-6v-5a6 6 0 00-5-5.91V4a1 1 0 00-2 0v1.09A6 6 0 006 11v5l-2 2v1h16v-1l-2-2z',
+  battery:'M16 4h-2V2h-4v2H8a2 2 0 00-2 2v14a2 2 0 002 2h8a2 2 0 002-2V6a2 2 0 00-2-2zm-1 6l-4 6v-4H9l3-5v3h3z',
+  moon:'M12 3a9 9 0 109 9c0-.46-.04-.92-.1-1.36A5.99 5.99 0 0112 3z',
   share:'M18 16a3 3 0 00-2.2 1l-6.1-3.6a3 3 0 000-1.6l6.1-3.6A3 3 0 1014 6l-6 3.6a3 3 0 100 4.8l6 3.6A3 3 0 1018 16z'
 };
 var STROKE = {menu:1, back:1, list:1};
@@ -213,7 +218,10 @@ function appbar(title, opts){
   var left = opts.back
     ? '<button class="ibtn" id="btn-back" aria-label="رجوع">' + icon('back', 24) + '</button>'
     : '<button class="ibtn" id="btn-menu" aria-label="القائمة">' + icon('menu', 26) + '</button>';
-  h.innerHTML = left + '<h1 id="title">' + esc(title) + '</h1>' +
+  var tt = '<span class="ttl-wrap">' +
+    (opts.icon ? '<span class="ttl-ic" style="color:' + (opts.iconTint || 'var(--mem)') + '">' + icon(opts.icon, 24) + '</span>' : '') +
+    '<h1 id="title">' + esc(title) + '</h1></span>';
+  h.innerHTML = left + tt +
     '<button class="ibtn' + (opts.action ? '' : ' hidden') + '" id="btn-act" aria-label="' + esc(opts.actionLabel || '') + '">' +
     (opts.action ? icon(opts.action, 24) : '') + '</button>';
   var mb = el('btn-menu');
@@ -231,7 +239,7 @@ function openDrawer(){
     ['track', 'تسجيل حفظ أو مراجعة', 'check', 'var(--mem)'],
     ['rawi', 'من الراوي', 'people', '#6A1B9A'],
     ['books', 'كتبي', 'folder', 'var(--mem)'],
-    ['schedule', 'جدول المراجعة', 'clock', 'var(--sub)'],
+    ['schedule', 'جدول المراجعة', 'calendar', '#37474F'],
     ['estimator', 'تقدير تاريخ الختم', 'calendar', '#C62828'],
     ['settings', 'الإعدادات', 'settings', '#6D4C41'],
     ['share', 'مشاركة التطبيق', 'share', '#C62828']
@@ -640,7 +648,8 @@ function ivLabel(d){
   if(d <= 0) return 'المراجعة منتهية';
   if(d === 1) return 'يوم واحد';
   if(d === 2) return 'يومان';
-  return ar(d) + ' يومًا';
+  if(d >= 3 && d <= 10) return ar(d) + ' أيام';
+  return ar(d) + ' يوم';
 }
 
 var ICON = {
@@ -659,6 +668,10 @@ var ICON = {
   people:'M12 12a4 4 0 100-8 4 4 0 000 8zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z',
   chart:'M4 20h16v2H4zM7 10h3v8H7zM12 4h3v14h-3zM17 13h3v5h-3z',
   calendar:'M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2V6a2 2 0 00-2-2zm0 16H5V9h14v11z',
+  edit:'M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 000-1.41l-2.34-2.34a1 1 0 00-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z',
+  bell:'M12 22a2 2 0 002-2h-4a2 2 0 002 2zm6-6v-5a6 6 0 00-5-5.91V4a1 1 0 00-2 0v1.09A6 6 0 006 11v5l-2 2v1h16v-1l-2-2z',
+  battery:'M16 4h-2V2h-4v2H8a2 2 0 00-2 2v14a2 2 0 002 2h8a2 2 0 002-2V6a2 2 0 00-2-2zm-1 6l-4 6v-4H9l3-5v3h3z',
+  moon:'M12 3a9 9 0 109 9c0-.46-.04-.92-.1-1.36A5.99 5.99 0 0112 3z',
   share:'M18 16a3 3 0 00-2.2 1l-6.1-3.6a3 3 0 000-1.6l6.1-3.6A3 3 0 1014 6l-6 3.6a3 3 0 100 4.8l6 3.6A3 3 0 1018 16z'
 };
 var STROKE = {menu:1, back:1, list:1};
@@ -688,7 +701,10 @@ function appbar(title, opts){
   var left = opts.back
     ? '<button class="ibtn" id="btn-back" aria-label="رجوع">' + icon('back', 24) + '</button>'
     : '<button class="ibtn" id="btn-menu" aria-label="القائمة">' + icon('menu', 26) + '</button>';
-  h.innerHTML = left + '<h1 id="title">' + esc(title) + '</h1>' +
+  var tt = '<span class="ttl-wrap">' +
+    (opts.icon ? '<span class="ttl-ic" style="color:' + (opts.iconTint || 'var(--mem)') + '">' + icon(opts.icon, 24) + '</span>' : '') +
+    '<h1 id="title">' + esc(title) + '</h1></span>';
+  h.innerHTML = left + tt +
     '<button class="ibtn' + (opts.action ? '' : ' hidden') + '" id="btn-act" aria-label="' + esc(opts.actionLabel || '') + '">' +
     (opts.action ? icon(opts.action, 24) : '') + '</button>';
   var mb = el('btn-menu');
@@ -1266,7 +1282,7 @@ function rowHTML(o){
     (o.icon ? '<span class="ic" style="color:' + o.tint + '">' + icon(o.icon, 17) + '</span>' : '') +
     '<span class="l">' + esc(o.label) + '</span>' +
     (o.value != null ? '<span class="v">' + o.value + '</span>' : '') +
-    (o.trail || '') + '</div>';
+    (o.lead || '') + (o.trail || '') + '</div>';
 }
 function chk(on){ return '<span class="chk' + (on ? ' on' : '') + '">' + (on ? '✓' : '') + '</span>'; }
 function dotsHTML(colors, sel, act){
@@ -1275,9 +1291,9 @@ function dotsHTML(colors, sel, act){
   }).join('') + '</span>';
 }
 var DAYBG = ['#FFFFFF','#F8F2E4','#F2F2F0','#EDF3ED'];
-var DAYNAMES = ['أبيض','ورقي','رمادي','أخضر فاتح'];
+var DAYNAMES = ['أبيض','كريمي','رمادي','أخضر فاتح'];
 var NIGHTBG = ['#0E1A14','#08110C'];
-var NIGHTNAMES = ['أخضر ليلي','أسود'];
+var NIGHTNAMES = ['أخضر ليلي','غامق'];
 function settingsScreen(){
   var T = window.T ? window.T.current() : {mode:'day', bgDay:1, bgNight:0, mem:'#498D3A', miss:'#D32F2F', none:'#555555'};
   var modeLabel = T.mode === 'night' ? 'ليلي' : (T.mode === 'system' ? 'حسب النظام' : 'نهاري');
@@ -1287,7 +1303,7 @@ function settingsScreen(){
     '</div></div>';
 
   h += '<div class="asec"><div class="asec-t">إعدادات</div><div class="asec-body">' +
-    rowHTML({label:'نمط التسجيل', value: gv('mode','المجلد'), icon:'list', tint:'#00695C', act:'mode'}) +
+    rowHTML({label:'نمط التسجيل', value: gv('mode','المجلد'), icon:'edit', tint:'#00695C', act:'mode'}) +
     rowHTML({label:'مدة المراجعة', value: ivLabel(S.interval), icon:'calendar', tint:'#1565C0', act:'iv'}) +
     rowHTML({label:'وحدة الحفظ', value: (S.unit === 'page' ? 'الصفحة' : 'الحديث'), icon:'book', tint:'#00695C', act:'unit'}) +
     rowHTML({label:'سطور صفحة الوورد', value: ar(gv('lines',25)) + ' سطر', icon:'list', tint:'#5D4037', act:'lines'}) +
@@ -1296,10 +1312,10 @@ function settingsScreen(){
 
   var notifOn = !!gv('reminderOn', false);
   h += '<div class="asec"><div class="asec-t">تنبيهات</div><div class="asec-body">' +
-    rowHTML({label:'تفعيل التنبيهات', icon:'notifications', tint:'#F9A825', act:'notif', trail: chk(notifOn)}) +
+    rowHTML({label:'تفعيل التنبيهات', icon:'bell', tint:'#F9A825', act:'notif', trail: chk(notifOn)}) +
     rowHTML({label:'وقت التنبيه', icon:'clock', tint:'#1565C0', act:'hour',
       trail:'<span class="v" style="font-size:22px;font-weight:700;color:var(--mem)">' + hourLabel(gv('hour',8)) + '</span>'}) +
-    rowHTML({label:'استثناء من تحسين البطارية', value: 'غير مُستثنى', icon:'clock', tint:'#2E7D32', act:'battery'}) +
+    rowHTML({label:'استثناء من تحسين البطارية', value: 'غير مُستثنى', icon:'battery', tint:'#2E7D32', act:'battery'}) +
     '</div><div class="hint" style="text-align:right;margin:6px 18px 0">بعض الأجهزة تؤخّر التنبيهات لتوفير البطارية؛ الاستثناء يجعلها تصل في وقتها. اختياري.</div></div>';
 
   h += '<div class="asec"><div class="asec-t">اللغة</div><div class="asec-body">' +
@@ -1307,7 +1323,7 @@ function settingsScreen(){
     '</div></div>';
 
   h += '<div class="asec"><div class="asec-t">المظهر</div><div class="asec-body">' +
-    rowHTML({label:'الوضع', value: modeLabel, icon:'settings', tint:'#6A1B9A', act:'theme'}) +
+    rowHTML({label:'الوضع', value: modeLabel, icon:'moon', tint:'#6A1B9A', act:'theme'}) +
     rowHTML({label:'خلفية النهاري', value: DAYNAMES[T.bgDay|0], icon:'palette', tint:'#F39C12', trail: dotsHTML(DAYBG, T.bgDay|0, 'bgday')}) +
     rowHTML({label:'خلفية الليلي', value: NIGHTNAMES[T.bgNight|0], icon:'settings', tint:'#283593', trail: dotsHTML(NIGHTBG, T.bgNight|0, 'bgnight')}) +
     rowHTML({label:'حجم خط التطبيق', value: ar(gv('appFont',100)) + '٪', icon:'list', tint:'#00695C', act:'appfont'}) +
@@ -1315,9 +1331,9 @@ function settingsScreen(){
     '</div></div>';
 
   h += '<div class="asec"><div class="asec-t">تعديل الألوان</div><div class="asec-body">' +
-    rowHTML({label:'لون المحفوظ', icon:'palette', tint:'var(--mem)', trail:'<button data-cpick="mem" style="width:22px;height:22px;border-radius:50%;border:2px solid var(--line);background:' + T.mem + '"></button>'}) +
-    rowHTML({label:'لون يحتاج مراجعة', icon:'palette', tint:'var(--miss)', trail:'<button data-cpick="miss" style="width:22px;height:22px;border-radius:50%;border:2px solid var(--line);background:' + T.miss + '"></button>'}) +
-    rowHTML({label:'لون غير المحفوظ', icon:'palette', tint:'var(--none)', trail:'<button data-cpick="none" style="width:22px;height:22px;border-radius:50%;border:2px solid var(--line);background:' + T.none + '"></button>'}) +
+    rowHTML({label:'لون المحفوظ', icon:'palette', tint:'var(--mem)', lead:'<button data-cpick="mem" style="width:22px;height:22px;border-radius:50%;border:0;background:' + T.mem + '"></button>'}) +
+    rowHTML({label:'لون يحتاج مراجعة', icon:'palette', tint:'var(--miss)', lead:'<button data-cpick="miss" style="width:22px;height:22px;border-radius:50%;border:0;background:' + T.miss + '"></button>'}) +
+    rowHTML({label:'لون غير المحفوظ', icon:'palette', tint:'var(--none)', lead:'<button data-cpick="none" style="width:22px;height:22px;border-radius:50%;border:0;background:' + T.none + '"></button>'}) +
     '</div></div>';
 
   h += '<div class="asec"><div class="asec-t">عرض ملف الوورد</div><div class="asec-body">' +
@@ -1588,7 +1604,7 @@ function render(){
       b.onclick = function(){ var p = b.getAttribute('data-open').split(':'); go('#/read/' + p[0] + '/' + p[1]); };
     });
   } else if(r.name === 'settings'){
-    appbar('الإعدادات', {back:function(){ go('#/'); }});
+    appbar('إعدادات', {back:function(){ go('#/'); }, icon:'settings', iconTint:'#6D4C41'});
     view.innerHTML = settingsScreen();
     wireSettings();
   } else {
