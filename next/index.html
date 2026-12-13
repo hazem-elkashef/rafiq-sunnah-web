@@ -14,12 +14,16 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="رفيق السنة">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Reem+Kufi:wght@600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css?v=30">
 <link rel="stylesheet" href="and.css?v=30">
 <style>
+  @font-face{font-family:'Cairo';src:url('fonts/Cairo-Variable.ttf') format('truetype');font-weight:200 1000;font-display:swap}
+  @font-face{font-family:'NotoKufi';src:url('fonts/NotoKufiArabic-Regular.ttf') format('truetype');font-display:swap}
+  @font-face{font-family:'AmiriR';src:url('fonts/Amiri-Regular.ttf') format('truetype');font-display:swap}
+  @font-face{font-family:'NaskhR';src:url('fonts/NotoNaskhArabic-Regular.ttf') format('truetype');font-display:swap}
+  :root{--kufi:'Cairo','NotoKufi',Tahoma,sans-serif;--naskh:'Cairo','NotoKufi',Tahoma,sans-serif;--amiri:'AmiriR','Amiri',serif}
+  body,.app,.view{font-family:'Cairo','NotoKufi',Tahoma,sans-serif}
+  .hdr h1{font-family:'Cairo',Tahoma,sans-serif;font-size:23px;font-weight:700}
   button.dr-i{border:0;background:transparent;width:100%;font-family:inherit;text-align:right;color:var(--text)}
   button.dr-i:disabled{cursor:default}
   button.a-big,button.a-narr,button.a-line{font-family:inherit}
