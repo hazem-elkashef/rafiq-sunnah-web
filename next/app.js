@@ -156,6 +156,18 @@ function toast(msg){
   t.textContent = msg; t.classList.add('on');
   clearTimeout(toastT); toastT = setTimeout(function(){ t.classList.remove('on'); }, 2600);
 }
+
+function fitDlgList(){
+  var box = el('dlg') ? el('dlg').querySelector('.sd-res') : null;
+  if(!box) return;
+  var row = box.firstElementChild;
+  if(!row) return;
+  var rh = row.getBoundingClientRect().height;
+  if(!rh) return;
+  var avail = box.clientHeight;
+  var rows = Math.max(3, Math.floor(avail / rh));
+  box.style.maxHeight = (rows * rh) + 'px';
+}
 function closeDlg(){ el('dlg-bg').hidden = true; el('dlg').innerHTML = ''; }
 function openDlg(html){ el('dlg').innerHTML = html; el('dlg-bg').hidden = false; }
 function confirmBox(title, text, okLabel, cb, danger){
@@ -1088,16 +1100,19 @@ function babsOf(v){
     });
   }
   if(!groups.length){
-    // كتاب مش متقسم أبواب: مجموعات كل عشرة أحاديث زي التطبيق
+    // كتاب مش متقسم أبواب: مجموعات كل عشرة أحاديث، والأرقام بتتحسب من عدد أحاديث الكتاب
     var sorted = pool.slice().sort(function(x, y){ return x.n - y.n; });
-    for(var i = 0; i < sorted.length; i += 10){
+    var total = sorted.length;
+    for(var i = 0; i < total; i += 10){
       var chunk = sorted.slice(i, i + 10);
-      var from = chunk[0].n, to = chunk[chunk.length - 1].n;
+      var from = i + 1, to = i + chunk.length;
+      var keys = {};
+      chunk.forEach(function(h){ keys[h.v + ':' + (h.p || 0) + ':' + h.n] = 1; });
       groups.push({
         label: from === to ? ('الحديث ' + ar(from)) : ('الحديث ' + ar(from) + '–' + ar(to)),
         sub: ar(chunk.length) + ' حديثًا',
         count: chunk.length,
-        test: (function(f, tt){ return function(h){ return h.n >= f && h.n <= tt; }; })(from, to)
+        test: (function(kk){ return function(h){ return !!kk[h.v + ':' + (h.p || 0) + ':' + h.n]; }; })(keys)
       });
     }
   }
@@ -1110,7 +1125,7 @@ function rawiBabsScreen(v){
   var d = babsOf(v);
   var pool = d.pool, groups = d.groups;
   var selN = Object.keys(RB.sel).length;
-  var whole = selN === 0 || selN === groups.length;
+  var whole = selN === 0;
   var picked = whole ? pool : pool.filter(function(h){
     return Object.keys(RB.sel).some(function(i){ return groups[+i] && groups[+i].test(h); });
   });
@@ -1122,7 +1137,7 @@ function rawiBabsScreen(v){
   h += '<div class="v-row" data-sec="-1">' + chkBox(whole) +
     '<div style="flex:1"><div class="v-pn">الكتاب كله</div><div style="font-size:12px;color:var(--sub)">' + ar(pool.length) + ' حديثًا</div></div></div>';
   groups.forEach(function(g, i){
-    var on = whole || !!RB.sel[i];
+    var on = !!RB.sel[i];
     h += '<div class="v-row" data-sec="' + i + '">' + chkBox(on) +
       '<div style="flex:1"><div class="v-pn">' + esc(g.label) + '</div>' +
       '<div style="font-size:12px;color:var(--sub)">' + g.sub + '</div></div></div>';
@@ -1403,6 +1418,7 @@ function chooseDialog(title, pairs, current, cb){
         '<div class="n" style="' + (on ? 'color:var(--mem);font-weight:700' : '') + '">' + esc(pr[1]) + '</div>' +
         (on ? '<span style="color:var(--mem);display:flex">' + icon('check', 18) + '</span>' : '') + '</div>';
     }).join('') + '<div class="dlg-a"><button class="btn ghost" data-close>إغلاق</button></div>');
+  fitDlgList();
   Array.prototype.forEach.call(el('dlg').querySelectorAll('[data-choice]'), function(b){
     b.onclick = function(){ closeDlg(); cb(b.getAttribute('data-choice')); };
   });
@@ -1567,6 +1583,7 @@ function intervalDialog(cb){
         '<div class="n" style="' + (on ? 'color:var(--mem);font-weight:700' : '') + '">' + ivLabel(d) + '</div>' +
         (on ? '<span style="color:var(--mem);display:flex">' + icon('check', 18) + '</span>' : '') + '</div>';
     }).join('') + '</div><div class="dlg-a"><button class="btn ghost" data-close>إغلاق</button></div>');
+  fitDlgList();
   Array.prototype.forEach.call(el('dlg').querySelectorAll('[data-d]'), function(b){
     b.onclick = function(){ closeDlg(); cb(+b.getAttribute('data-d')); };
   });

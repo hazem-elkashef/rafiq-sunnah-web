@@ -75,7 +75,9 @@
   button.v-row{width:100%;border:0;font-family:inherit;text-align:right;color:inherit}
   .dlg-bg{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(6,26,12,.45)}
   .dlg-bg[hidden]{display:none}
-  .dlg{background:var(--card);border-radius:20px;padding:18px;width:100%;max-width:340px}
+  .dlg{background:var(--card);border-radius:20px;padding:18px;width:100%;max-width:340px;max-height:calc(100vh - 48px);display:flex;flex-direction:column}
+  .dlg .sd-res{overflow-y:auto;min-height:0;flex:1 1 auto}
+  .dlg .dlg-a{flex:0 0 auto}
   .dlg-a{display:flex;gap:8px;margin-top:16px;justify-content:flex-end}
   .dlg-a .btn{flex:1}
   .toast{bottom:104px}
