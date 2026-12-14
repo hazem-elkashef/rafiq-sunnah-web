@@ -189,7 +189,9 @@ var ICON = {
   bell:'M12 22a2 2 0 002-2h-4a2 2 0 002 2zm6-6v-5a6 6 0 00-5-5.91V4a1 1 0 00-2 0v1.09A6 6 0 006 11v5l-2 2v1h16v-1l-2-2z',
   battery:'M16 4h-2V2h-4v2H8a2 2 0 00-2 2v14a2 2 0 002 2h8a2 2 0 002-2V6a2 2 0 00-2-2zm-1 6l-4 6v-4H9l3-5v3h3z',
   moon:'M12 3a9 9 0 109 9c0-.46-.04-.92-.1-1.36A5.99 5.99 0 0112 3z',
-  share:'M18 16a3 3 0 00-2.2 1l-6.1-3.6a3 3 0 000-1.6l6.1-3.6A3 3 0 1014 6l-6 3.6a3 3 0 100 4.8l6 3.6A3 3 0 1018 16z'
+  share:'M18 16a3 3 0 00-2.2 1l-6.1-3.6a3 3 0 000-1.6l6.1-3.6A3 3 0 1014 6l-6 3.6a3 3 0 100 4.8l6 3.6A3 3 0 1018 16z',
+  close:'<path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/>',
+  bookmark:'M17 3H7a2 2 0 00-2 2v16l7-4 7 4V5a2 2 0 00-2-2z'
 };
 var STROKE = {menu:1, back:1, list:1};
 function icon(name, size, cls){
@@ -495,784 +497,72 @@ function loadBook(v){
 }
 
 /* ---------- القارئ ---------- */
-var RD = {v:0, n:0, list:[], start:0, count:0, fs:0};
+var RD = {v:0, n:0, fs:0, page:0};
 function readScreen(v, n){
-  if(RD.v !== v || RD.n !== n){ RD = {v:v, n:n, list:[], start:0, count:0, fs:0}; }
   var bk = bookName(v);
-  if(!QB[v]){
-    return '<div class="empty">بنجهّز الكتاب…</div>';
-  }
+  if(!QB[v]) return '<div class="empty">بنجهّز الكتاب…</div>';
   var pool = QB[v];
   var idx = 0;
   for(var i = 0; i < pool.length; i++) if(pool[i].n === n){ idx = i; break; }
-  var fs = RD.fs || S.fontSize;
-  var paper = S.paper || 0;
-  var start = Math.max(0, Math.min(idx, pool.length - 1));
-  var end = Math.min(pool.length, start + 30);
-  var html = '';
-  var lastKey = '';
-  for(var k = start; k < end; k++){
-    var hd = pool[k];
-    var key = hd.k + '|' + hd.b;
-    if(key !== lastKey && (hd.k || hd.b)){
-      html += '<div class="bookh"><span>' + esc(hd.k || bk) + '</span><span>' + esc(hd.b || '') + '</span></div>';
-      lastKey = key;
-    }
-    html += '<div class="hitem"><div class="hnum">' + ar(hd.n) + '</div><div class="hbody">' +
-      '<div class="h-rawi">' + esc(hd.sf || hd.s) + '</div>' +
-      '<div class="h-matn" style="font-size:' + fs + 'px;line-height:' + (fs * 2.05) + 'px">' + esc(hd.m || hd.h) + '</div>' +
-      '</div></div>';
-  }
-  RD.start = start; RD.count = end;
-  return '<div class="rtools" style="display:flex;gap:6px;padding:6px 8px;background:var(--card);box-shadow:var(--sh1);flex-wrap:wrap">' +
-    '<button class="navbtn" id="fs-plus" aria-label="أكبر">+</button>' +
-    '<button class="navbtn" id="fs-minus" aria-label="أصغر">−</button>' +
-    '<button class="navbtn" id="btn-colors" aria-label="الألوان">' + icon('palette', 20) + '</button>' +
-    '<button class="navbtn" id="btn-index" aria-label="الفهرس">' + icon('list', 20) + '</button>' +
-    '<button class="navbtn" id="btn-jump" aria-label="انتقل">' + icon('search', 20) + '</button>' +
-    '<button class="navbtn" id="btn-rec" aria-label="تسجيل">' + icon('check', 20) + '</button>' +
-    '<div style="flex:1"></div><div style="font-size:12px;color:var(--sub);align-self:center">الحديث ' + ar(pool[start].n) + ' · ' + ar(pool.length) + '</div>' +
+  var fs = S.fontSize || 19;
+  var per = S.perPage || 10;
+  var pageMode = S.unit === 'page';
+  var marked = S.mark[String(v)] || 0;
+  var ink = ['#212121','#3E2723','#0D47A1','#1B5E20'][S.ink|0] || '#212121';
+  var paperBg = ['', '#FFFFFF', '#14100C'][S.paper|0] || '';
+
+  var bar = '<div class="rtools">' +
+    '<button class="navbtn" id="fs-plus">+</button>' +
+    '<button class="navbtn" id="fs-minus">−</button>' +
+    '<div class="fs-prev" id="fs-prev">أ<small>' + ar(fs) + '</small></div>' +
+    '<button class="navbtn" id="btn-colors">' + icon('palette', 20) + '</button>' +
+    '<button class="navbtn" id="btn-index">' + icon('list', 20) + '</button>' +
+    '<button class="navbtn" id="btn-jump">' + icon('search', 20) + '</button>' +
+    '<button class="navbtn" id="btn-rec">' + icon('check', 20) + '</button>' +
     '</div>' +
-    '<div id="reader-body">' + html + '</div>' +
-    (end < pool.length ? '<button class="btn ghost" id="more" style="width:calc(100% - 24px);margin:10px 12px">المزيد · ' + ar(pool.length - end) + ' حديثًا</button>' : '');
-}
-
-/* ---------- المصادر: الكتب الثلاثة + مجلدات المستخدم ---------- */
-function sources(){
-  var out = BOOKS.map(function(b){ return {kind:'book', id:b.v, name:b.name}; });
-  (S.folders || []).forEach(function(f){ out.push({kind:'folder', id:f.id, name:f.name}); });
-  return out;
-}
-function folderRows(f){
-  var out = [];
-  for(var p = 1; p <= f.pages; p++){
-    var r = recOf(f.id, p);
-    out.push({label:'صفحة ' + ar(p), sub:'', hadiths:[p], rec:r, partial:false, recorded:r?1:0, total:1});
-  }
-  return out;
-}
-function rowsFor(kind, id, unit, per){
-  if(kind === 'folder'){
-    var f = (S.folders || []).filter(function(x){ return x.id === id; })[0];
-    return f ? folderRows(f) : [];
-  }
-  return rowsOf(id, unit, per);
-}
-function sourceName(kind, id){
-  if(kind === 'folder'){
-    var f = (S.folders || []).filter(function(x){ return x.id === id; })[0];
-    return f ? f.name : 'مجلد';
-  }
-  return bookName(id);
-}
-
-/* ---------- الصفوف حسب الوحدة ---------- */
-function rowsOf(v, unit, per){
-  var ns = NS[String(v)] || [];
-  var out = [], i, p;
-  if(unit !== 'page'){
-    for(i = 0; i < ns.length; i++){
-      var n = ns[i];
-      var r = recOf(v, n);
-      out.push({label:'الحديث ' + ar(n), sub:'', hadiths:[n], rec:r, partial:false, recorded:r?1:0, total:1});
-    }
-    return out;
-  }
-  for(i = 0, p = 1; i < ns.length; i += per, p++){
-    var nums = ns.slice(i, i + per);
-    var recs = [];
-    for(var j = 0; j < nums.length; j++){ var rr = recOf(v, nums[j]); if(rr) recs.push(rr); }
-    var rec = null;
-    if(recs.length){
-      var mem = 0, lastRev = Infinity, live = [];
-      for(var k = 0; k < recs.length; k++){
-        if(recs[k].m > mem) mem = recs[k].m;
-        if(recs[k].i > 0) live.push(recs[k]);
-      }
-      if(live.length){
-        for(var z = 0; z < live.length; z++) if(live[z].r < lastRev) lastRev = live[z].r;
-        rec = {m:mem, r:lastRev, i:live[0].i};
-      } else {
-        rec = {m:mem, r:mem, i:0};
-      }
-    }
-    out.push({
-      label:'صفحة التطبيق ' + ar(p),
-      sub:'الأحاديث ' + ar(nums[0]) + '–' + ar(nums[nums.length - 1]),
-      hadiths:nums, rec:rec,
-      partial: recs.length > 0 && recs.length < nums.length,
-      recorded: recs.length, total: nums.length
-    });
-  }
-  return out;
-}
-
-/* ---------- القراءة والتسجيل ---------- */
-function markMem(v, nums, iv){
-  var now = Date.now(), d = iv || S.interval;
-  for(var i = 0; i < nums.length; i++) putRec(v, nums[i], {m:now, r:now, i:d});
-  save(); render();
-}
-function markRev(v, nums, iv){
-  var now = Date.now(), d = iv || S.interval;
-  for(var i = 0; i < nums.length; i++){
-    var old = recOf(v, nums[i]);
-    putRec(v, nums[i], {m:(old && old.m) || now, r:now, i:d});
-  }
-  save(); render();
-}
-function clearRecs(v, nums){
-  for(var i = 0; i < nums.length; i++) putRec(v, nums[i], null);
-  save(); render();
-}
-
-/* ---------- أدوات واجهة ---------- */
-function el(id){ return document.getElementById(id); }
-function esc(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
-var toastT = null;
-function toast(msg){
-  var t = el('toast'); if(!t) return;
-  t.textContent = msg; t.classList.add('on');
-  clearTimeout(toastT); toastT = setTimeout(function(){ t.classList.remove('on'); }, 2600);
-}
-function closeDlg(){ el('dlg-bg').hidden = true; el('dlg').innerHTML = ''; }
-function openDlg(html){ el('dlg').innerHTML = html; el('dlg-bg').hidden = false; }
-function confirmBox(title, text, okLabel, cb, danger){
-  openDlg('<div class="dlg-t">' + esc(title) + '</div>' +
-    (text ? '<div class="dlg-sub">' + esc(text) + '</div>' : '') +
-    '<div class="dlg-a"><button class="btn ghost" data-close>إلغاء</button>' +
-    '<button class="btn ' + (danger ? 'danger' : 'green') + '" id="dlg-ok">' + esc(okLabel || 'تأكيد') + '</button></div>');
-  el('dlg-ok').onclick = function(){ closeDlg(); cb(); };
-}
-function ivLabel(d){
-  if(d <= 0) return 'المراجعة منتهية';
-  if(d === 1) return 'يوم واحد';
-  if(d === 2) return 'يومان';
-  if(d >= 3 && d <= 10) return ar(d) + ' أيام';
-  return ar(d) + ' يوم';
-}
-
-var ICON = {
-  menu:'M3 6h18M3 12h18M3 18h18',
-  back:'M15 5l-7 7 7 7',
-  home:'M12 3l9 8h-3v10h-6v-6H9v6H6V11H3z',
-  check:'M9 16.2L4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z',
-  circle:'M12 2a10 10 0 100 20 10 10 0 000-20zm0 2a8 8 0 110 16 8 8 0 010-16z',
-  book:'M4 4h7a3 3 0 013 3v13a3 3 0 00-3-3H4zM20 4h-7a3 3 0 00-3 3v13a3 3 0 013-3h7z',
-  list:'M4 6h16M4 12h16M4 18h16',
-  search:'M15.5 14h-.79l-.28-.27A6.47 6.47 0 0016 9.5 6.5 6.5 0 109.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0A4.5 4.5 0 1114 9.5 4.49 4.49 0 019.5 14z',
-  palette:'M12 3a9 9 0 000 18c1.1 0 2-.9 2-2 0-.5-.2-1-.5-1.3-.3-.4-.5-.8-.5-1.2 0-1.1.9-2 2-2h2.3c2.1 0 3.7-1.6 3.7-3.7C21 6.9 17 3 12 3z',
-  settings:'M12 8a4 4 0 100 8 4 4 0 000-8zm8.4 4c0-.5 0-.9-.1-1.4l2-1.6-2-3.4-2.4 1a8 8 0 00-2.4-1.4L15.2 2h-4l-.3 2.6c-.9.3-1.7.8-2.4 1.4l-2.4-1-2 3.4 2 1.6a8 8 0 000 2.8l-2 1.6 2 3.4 2.4-1c.7.6 1.5 1.1 2.4 1.4l.3 2.6h4l.3-2.6c.9-.3 1.7-.8 2.4-1.4l2.4 1 2-3.4-2-1.6c.1-.5.1-.9.1-1.4z',
-  folder:'M10 4H4a2 2 0 00-2 2v12a2 2 0 002 2h16a2 2 0 002-2V8a2 2 0 00-2-2h-8z',
-  clock:'M12 2a10 10 0 100 20 10 10 0 000-20zm0 18a8 8 0 110-16 8 8 0 010 16zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67V7z',
-  people:'M12 12a4 4 0 100-8 4 4 0 000 8zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z',
-  chart:'M4 20h16v2H4zM7 10h3v8H7zM12 4h3v14h-3zM17 13h3v5h-3z',
-  calendar:'M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2V6a2 2 0 00-2-2zm0 16H5V9h14v11z',
-  edit:'M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 000-1.41l-2.34-2.34a1 1 0 00-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z',
-  bell:'M12 22a2 2 0 002-2h-4a2 2 0 002 2zm6-6v-5a6 6 0 00-5-5.91V4a1 1 0 00-2 0v1.09A6 6 0 006 11v5l-2 2v1h16v-1l-2-2z',
-  battery:'M16 4h-2V2h-4v2H8a2 2 0 00-2 2v14a2 2 0 002 2h8a2 2 0 002-2V6a2 2 0 00-2-2zm-1 6l-4 6v-4H9l3-5v3h3z',
-  moon:'M12 3a9 9 0 109 9c0-.46-.04-.92-.1-1.36A5.99 5.99 0 0112 3z',
-  share:'M18 16a3 3 0 00-2.2 1l-6.1-3.6a3 3 0 000-1.6l6.1-3.6A3 3 0 1014 6l-6 3.6a3 3 0 100 4.8l6 3.6A3 3 0 1018 16z'
-};
-var STROKE = {menu:1, back:1, list:1};
-function icon(name, size, cls){
-  var d = ICON[name] || ICON.circle;
-  var s = size || 24;
-  if(STROKE[name]){
-    return '<svg class="ico ' + (cls || '') + '" viewBox="0 0 24 24" width="' + s + '" height="' + s +
-      '" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + d + '"/></svg>';
-  }
-  return '<svg class="ico ' + (cls || '') + '" viewBox="0 0 24 24" width="' + s + '" height="' + s + '" fill="currentColor" aria-hidden="true"><path d="' + d + '"/></svg>';
-}
-
-/* ---------- الهيكل ---------- */
-var ROUTE = {name:'home', p:{}};
-function go(hash){ if(location.hash === hash) render(); else location.hash = hash; }
-function parseHash(){
-  var h = (location.hash || '#/').replace(/^#/, '');
-  var parts = h.split('/').filter(function(x){ return x !== ''; });
-  if(!parts.length) return {name:'home', p:{}};
-  var name = parts[0];
-  return {name:name, p:{b:+parts[1] || 0, n:+parts[2] || 0, tab:parts[3] || ''}};
-}
-function appbar(title, opts){
-  opts = opts || {};
-  var h = el('hdr');
-  var left = opts.back
-    ? '<button class="ibtn" id="btn-back" aria-label="رجوع">' + icon('back', 24) + '</button>'
-    : '<button class="ibtn" id="btn-menu" aria-label="القائمة">' + icon('menu', 26) + '</button>';
-  var tt = '<span class="ttl-wrap">' +
-    (opts.icon ? '<span class="ttl-ic" style="color:' + (opts.iconTint || 'var(--mem)') + '">' + icon(opts.icon, 24) + '</span>' : '') +
-    '<h1 id="title">' + esc(title) + '</h1></span>';
-  h.innerHTML = left + tt +
-    '<button class="ibtn' + (opts.action ? '' : ' hidden') + '" id="btn-act" aria-label="' + esc(opts.actionLabel || '') + '">' +
-    (opts.action ? icon(opts.action, 24) : '') + '</button>';
-  var mb = el('btn-menu');
-  if(mb) mb.onclick = openDrawer;
-  var bb = el('btn-back');
-  if(bb) bb.onclick = opts.back;
-  var ab = el('btn-act');
-  if(ab && opts.action) ab.onclick = opts.onAction;
-}
-
-function closeDrawer(){ el('drawer-wrap').hidden = true; }
-
-/* ---------- الرئيسية ---------- */
-function homeStats(){
-  var t = today();
-  var g = 0, r = 0, gr = 0;
-  var dues = [], nextDue = Infinity, lastAct = 0, lastTarget = null;
-  sources().forEach(function(src){
-    var rows = rowsFor(src.kind, src.id, S.unit, S.perPage);
-    rows.forEach(function(row){
-      var rec = row.rec;
-      if(!rec) { gr++; return; }
-      if(overdue(rec, t)) { r++; dues.push({v:src.id, kind:src.kind, name:src.name, sub:row.label, at:nextRev(rec), row:row}); }
-      else g++;
-      var a = Math.max(rec.m || 0, rec.r || 0);
-      if(a > lastAct){ lastAct = a; lastTarget = {v:src.id, kind:src.kind, n:row.hadiths[0]}; }
-      if(rec.i > 0 && nextRev(rec) < nextDue) nextDue = nextRev(rec);
-    });
-  });
-  dues.sort(function(a, b){ return a.at - b.at; });
-  return {g:g, r:r, n:gr, total:g + r + gr, dues:dues, nextDue:nextDue, lastAct:lastAct, lastTarget:lastTarget};
-}
-
-function donutHTML(g, r, n, total){
-  var sum = Math.max(1, g + r + n);
-  var R = 54, C = 2 * Math.PI * R;
-  var segs = [[g, 'var(--mem)'], [r, 'var(--miss)'], [n, 'var(--none)']];
-  var off = 0, out = '';
-  segs.forEach(function(sg){
-    if(sg[0] <= 0) return;
-    var len = C * sg[0] / sum;
-    out += '<circle cx="68" cy="68" r="' + R + '" stroke="' + sg[1] + '" stroke-dasharray="' + Math.max(0, len - 1.2) + ' ' + (C - len + 1.2) + '" stroke-dashoffset="' + (-off) + '"/>';
-    off += len;
-  });
-  var pct = total ? Math.round(g * 100 / total) : 0;
-  return '<div class="a-donut"><svg viewBox="0 0 136 136">' + out + '</svg>' +
-    '<div class="mid"><div class="pct">' + ar(pct) + ' %</div><div class="cnt">' + ar(g + r) + ' / ' + ar(total) + '</div></div></div>';
-}
-
-function homeScreen(){
-  var st = homeStats();
-  var t = today();
-  var unitWord = S.unit === 'page' ? 'صفحة' : 'حديث';
-  var h = '';
-  if(S.userName){
-    h += '<div style="font-size:17px;font-weight:700;color:#1B5E20;padding:4px 16px 2px">السلام عليكم، ' + esc(S.userName) + '</div>';
-  }
-  h += '<div class="a-stats"><div class="lgd">' +
-    '<div class="lg" data-list="0"><div class="sq" style="background:var(--mem)"></div><div><div class="lgl" style="color:var(--mem)">محفوظ</div><div class="lgv" style="color:var(--mem)">' + ar(st.g) + ' ' + unitWord + '</div></div></div>' +
-    '<div class="lg" data-list="1"><div class="sq" style="background:var(--miss)"></div><div><div class="lgl" style="color:var(--miss)">يحتاج مراجعة</div><div class="lgv" style="color:var(--miss)">' + ar(st.r) + ' ' + unitWord + '</div></div></div>' +
-    '<div class="lg" data-list="2"><div class="sq" style="background:#424242"></div><div><div class="lgl" style="color:#424242">غير محفوظ</div><div class="lgv" style="color:#424242">' + ar(st.n) + ' ' + unitWord + '</div></div></div>' +
-    '</div>' + donutHTML(st.g, st.r, st.n, st.total) + '</div>';
-
-  if(st.total === 0 || !st.lastAct){
-    h += '<div class="a-line" style="background:var(--mem12);padding:11px 12px">' +
-      '<div style="font-size:14px;color:var(--text);line-height:1.6">ابدأ من قائمة ☰: «تسجيل ومتابعة الحفظ» لتسجيل أول حديث، و«الكتب الثلاثة» للقراءة.</div></div>';
-  }
-  if(st.lastAct){
-    var isToday = dayStart(st.lastAct) === t;
-    var isYest = dayStart(st.lastAct) === dayStart(t - DAY);
-    var revLast = false;
-    if(st.lastTarget){
-      var lr = recOf(st.lastTarget.v, st.lastTarget.n);
-      if(lr) revLast = (lr.r || 0) > (lr.m || 0);
-    }
-    var word = revLast ? 'آخر مراجعة' : 'آخر حفظ';
-    var day = (isYest ? 'أمس ' : '') + fmtDayDate(st.lastAct);
-    h += '<div class="a-line ok" data-last="1" style="' + (isToday ? '' : 'background:var(--row)') + '">' +
-      '<svg viewBox="0 0 24 24" width="20" height="20" fill="' + (isToday ? 'var(--mem)' : '#757575') + '"><path d="M12 2a10 10 0 100 20 10 10 0 000-20zm-2 15l-5-5 1.4-1.4L10 14.2l7.6-7.6L19 8l-9 9z"/></svg>' +
-      '<div class="tx" style="' + (isToday ? '' : 'color:var(--text)') + '">' + word + '</div>' +
-      '<div style="font-size:14px;font-weight:700;color:' + (isToday ? 'var(--mem)' : '#424242') + '">' + day + '</div></div>';
-  }
-  var late = st.dues.filter(function(d){ return dayStart(d.at) < t; }).length;
-  h += '<div class="a-line due" data-go="#/schedule">' +
-    '<div class="h">مراجعات اليوم: ' + (st.dues.length ? ar(st.dues.length) : 'لا يوجد') +
-    (late > 0 ? ' (منها ' + ar(late) + ' متأخرة)' : '') + '</div>' +
-    st.dues.slice(0, 3).map(function(d){
-      return '<div class="l">' + (dayStart(d.at) < t ? '⚠ ' : '') + esc(d.name) + ' · ' + esc(d.sub) + ' · ' + fmtDate(d.at) + '</div>';
-    }).join('') + '</div>';
-
-  var byName = {};
-  st.dues.forEach(function(d){ (byName[d.name] = byName[d.name] || []).push(d); });
-  h += '<div class="a-line next" data-go="#/schedule">' +
-    '<div class="h">المراجعة القادمة: ' + (st.nextDue === Infinity ? 'لا توجد مراجعات مجدولة' : fmtDate(st.nextDue)) + '</div>' +
-    Object.keys(byName).slice(0, 3).map(function(nm){
-      var list = byName[nm];
-      return '<div class="body"><div class="l">' + esc(nm) + ' : ' + list.map(function(x){ return esc(x.sub); }).join('، ') + '</div>' +
-        '<button class="a-btn miss" data-review="' + list[0].kind + ':' + list[0].v + ':' + list[0].row.hadiths[0] + '">مراجعة</button></div>';
-    }).join('') + '</div>';
-
-  var ra = S.rawi || {a:0, c:0, la:0, lc:0};
-  var pctR = ra.a ? Math.round(ra.c * 100 / ra.a) : 0;
-  h += '<div class="a-narr" data-go="#/rawi">' +
-    '<div class="row"><div class="t">من الراوي</div><div class="s">الإجمالي في الكتب الثلاثة</div></div>' +
-    '<div class="bar"><i style="width:' + (ra.a ? Math.max(4, pctR) : 0) + '%"></i><b>' + (ra.a ? ar(pctR) + ' %' : '') + '</b></div>' +
-    (ra.a === 0
-      ? '<div class="foot">لم تُختبر بعد — اختبر نفسك في الرواة</div>'
-      : '<div class="foot" style="display:flex;justify-content:space-between"><span>آخر جلسة: ' + ar(ra.lc) + ' من ' + ar(ra.la) + '</span><span>الإجمالي: ' + ar(ra.c) + ' من ' + ar(ra.a) + '</span></div>') +
+    '<div class="rtools" style="padding-top:0">' +
+    '<button class="mk-btn" id="btn-mark">' + icon('bookmark', 18) + '<span>' +
+      (marked > 0 ? ('علّم موضعي · الحديث ' + ar(marked)) : 'علّم موضعي') + '</span></button>' +
+    '<button class="mk-btn ghost" id="btn-gomark" ' + (marked > 0 ? '' : 'disabled style="opacity:.4"') + '>' +
+      icon('back', 17) + '<span>الرجوع لموضع الحفظ</span></button>' +
     '</div>';
-  return h;
-}
 
-/* ---------- تسجيل ومتابعة الحفظ ---------- */
-function trackScreen(){
-  var cards = [
-    ['#/books', 'check', 'الكتب الثلاثة', 'سجّل الحفظ والمراجعة في الأربعين ورياض الصالحين وعمدة الأحكام', 'var(--mem)'],
-    ['#/schedule', 'clock', 'جدول المراجعة', 'مراجعات اليوم والأسبوع والكل', 'var(--miss)'],
-    ['#/estimator', 'chart', 'تقدير الختم', 'احسب إيقاعك وموعد إتمام الكتب', '#00695C'],
-    ['#/folders', 'folder', 'مجلداتي', 'مجلداتك الخاصة: اسم وعدد صفحات، وملف اختياري', '#00695C'],
-    ['#/rawi', 'people', 'من الراوي', 'اختبر حفظك في أسماء الرواة، لكل كتاب ولكل باب', '#6A1B9A']
-  ];
-  return '<div class="a-cards">' + cards.map(function(c){
-    return '<button class="a-big" data-go="' + c[0] + '">' +
-      '<div class="ic" style="background:' + c[4] + '1f;color:' + c[4] + '">' + icon(c[1], 22) + '</div>' +
-      '<div class="tx"><div class="tt">' + c[2] + '</div><div class="ss">' + c[3] + '</div></div>' +
-      '<div class="ar">‹</div></button>';
-  }).join('') + '</div>';
-}
-
-/* ---------- الكتب الثلاثة ---------- */
-function booksScreen(){
-  var t = today();
-  var h = '<div class="a-cards" style="padding-top:2px">';
-  BOOKS.forEach(function(bk){
-    var rows = rowsOf(bk.v, S.unit, S.perPage);
-    var g = 0, r = 0, n = 0;
-    rows.forEach(function(row){
-      if(!row.rec) n++;
-      else if(overdue(row.rec, t)) r++;
-      else g++;
-    });
-    var last = S.last[String(bk.v)] || 0;
-    var pct = rows.length ? Math.round(g * 100 / rows.length) : 0;
-    h += '<button class="a-big" data-rec="' + bk.v + '" style="align-items:flex-start;flex-direction:column;gap:8px">' +
-      '<div style="display:flex;align-items:center;gap:10px;width:100%">' +
-      '<div class="ic" style="background:var(--mem12);color:var(--mem)">' + icon('book', 22) + '</div>' +
-      '<div class="tx"><div class="tt" style="color:var(--mem)">' + esc(bk.name) + '</div>' +
-      '<div class="ss">' + ar(bk.n) + ' حديثًا' + (last ? ' · آخر موضع: الحديث ' + ar(last) : '') + '</div></div>' +
-      '<div class="ar">‹</div></div>' +
-      '<div style="display:flex;gap:6px;flex-wrap:wrap;width:100%">' +
-      '<span class="v-chip g">' + ar(g) + ' محفوظ</span>' +
-      '<span class="v-chip r">' + ar(r) + ' للمراجعة</span>' +
-      '<span class="v-chip" style="background:var(--row);color:var(--sub)">' + ar(n) + ' غير محفوظ</span>' +
-      '<span class="v-chip" style="background:var(--mem12);color:var(--mem)">' + ar(pct) + ' %</span>' +
-      '</div></button>';
-  });
-  h += '</div>';
-  return h;
-}
-
-/* ---------- شاشة التسجيل على كتاب ---------- */
-var REC = {v:0, kind:'book', sel:{}, sec:-1, iv:null, rows:[]};
-function recordScreen(kind, v){
-  if(REC.v !== v || REC.kind !== kind){ REC = {v:v, kind:kind, sel:{}, sec:-1, iv:null, rows:[]}; }
-  var bk = sourceName(kind, v);
-  var all = rowsFor(kind, v, S.unit, S.perPage);
-  var secs = kind === 'folder' ? [] : (SECS[String(v)] || []);
-  var rows = all;
-  if(REC.sec >= 0 && secs[REC.sec]){
-    var sec = secs[REC.sec];
-    var ns = NS[String(v)] || [];
-    var start = ns.indexOf(sec.first);
-    var slice = ns.slice(start, start + sec.count);
-    var keep = {};
-    slice.forEach(function(n){ keep[n] = 1; });
-    rows = all.filter(function(row){ return row.hadiths.some(function(n){ return keep[n]; }); });
-    rows.forEach(function(row, i){ row.idx = i; });
+  var body = '';
+  if(pageMode){
+    var pages = [];
+    for(var q = 0; q < pool.length; q += per) pages.push(pool.slice(q, q + per));
+    var pIdx = Math.floor(idx / per);
+    RD.page = pIdx;
+    var pageRows = pages[pIdx] || [];
+    body += '<div class="pnav"><button class="pbtn" id="p-next"' + (pIdx < pages.length - 1 ? '' : ' disabled') + '>التالي</button>' +
+      '<div class="pmid"><div class="pn">صفحة التطبيق ' + ar(pIdx + 1) + ' من ' + ar(pages.length) + '</div>' +
+      (marked && Math.floor(pool.findIndex(function(h){ return h.n === marked; }) / per) === pIdx ? '<div class="pmk">موضعي</div>' : '') + '</div>' +
+      '<button class="pbtn" id="p-prev"' + (pIdx > 0 ? '' : ' disabled') + '>السابق</button></div>';
+    body += '<div id="reader-body">' + pageRows.map(function(hd){
+      return hadithHTML(hd, bk, fs, ink, paperBg, marked, hd.n === n);
+    }).join('') + '</div>';
   } else {
-    rows.forEach(function(row, i){ row.idx = i; });
+    var start2 = Math.max(0, Math.min(idx, pool.length - 1));
+    var end2 = Math.min(pool.length, start2 + 30);
+    RD.count = end2;
+    body += '<div id="reader-body">' + pool.slice(start2, end2).map(function(hd){
+      return hadithHTML(hd, bk, fs, ink, paperBg, marked, hd.n === n);
+    }).join('') + '</div>';
+    if(end2 < pool.length) body += '<button class="btn ghost" id="more" style="width:calc(100% - 24px);margin:10px 12px">المزيد · ' + ar(pool.length - end2) + ' حديثًا</button>';
   }
-  REC.rows = rows;
-  var t = today();
-  var selCount = Object.keys(REC.sel).length;
-  var per = S.perPage;
-  var head = '<div class="v-head">' +
-    '<div class="t">' + (kind === 'folder' ? 'التسجيل في المجلد' : (S.unit === 'page' ? 'التسجيل بالصفحة · ' + ar(per) + ' أحاديث في الصفحة' : 'التسجيل بالحديث')) + '</div>' +
-    '<div class="s">' + ar(rows.length) + (kind === 'folder' ? ' صفحة' : (S.unit === 'page' ? ' صفحة' : ' حديثًا')) + '</div>' +
-    (secs.length > 1
-      ? '<div class="sel" id="sec-row" style="margin-top:8px;background:var(--line);border-radius:9px;padding:9px 10px;color:var(--text);display:flex;align-items:center;gap:8px">' +
-        icon('list', 18) + '<div style="flex:1"><div style="font-size:12px;color:var(--sub)">نطاق التسجيل</div><div style="font-size:13px;font-weight:700">' +
-        (REC.sec < 0 ? 'الكتاب كله · ' + ar(NS[String(v)].length) + ' حديثًا'
-                     : esc((secs[REC.sec].b || secs[REC.sec].k)) + ' · ' + ar(secs[REC.sec].count) + ' حديثًا') +
-        '</div></div><div style="font-size:12px;font-weight:700;color:var(--mem)">تغيير</div></div>' +
-        '<div style="font-size:11px;color:var(--sub);margin-top:4px">اختر بابًا واحدًا لتسجّل فيه وحده، أو اتركه على الكتاب كله.</div>'
-      : '') +
-    (selCount
-      ? '<div class="sel" style="color:#1565C0">محدَّد: ' + ar(selCount) + (S.unit === 'page' ? ' صفحة' : ' حديثًا') + '</div>'
-      : '<div class="sel" style="color:var(--sub)">اضغط على صف لتحديده، واضغط مطوّلًا ثم اسحب لتحديد عدة صفوف</div>') +
+  return bar + body;
+}
+function hadithHTML(hd, bk, fs, ink, paperBg, marked, here){
+  var sub = [hd.k && hd.k !== bk ? hd.k : '', hd.b].filter(Boolean).join(' · ');
+  return '<div class="hitem2"' + (paperBg ? ' style="background:' + paperBg + '"' : '') + '>' +
+    (here ? '<div class="here-chip">هنا</div>' : '') +
+    '<div class="h-head"><span class="h-bn">' + esc(bk) + ' · الحديث ' + ar(hd.n) + '</span>' +
+    (hd.n === marked ? '<span class="mk-chip">' + icon('bookmark', 14) + ' موضعي</span>' : '') + '</div>' +
+    (sub ? '<div class="h-sub">' + esc(sub) + '</div>' : '') +
+    '<div class="h-rawi2">' + esc(hd.sf || hd.s) + '</div>' +
+    '<div class="h-matn2" style="font-size:' + fs + 'px;line-height:' + Math.round(fs * 2.1) + 'px;color:' + ink + '">' + esc(hd.m || hd.h) + '</div>' +
     '</div>';
-  var body = '<div class="v-list">' + rows.map(function(row){
-    var isSel = !!REC.sel[row.idx];
-    var rec = row.rec;
-    var dot = isSel
-      ? '<span class="ds" style="width:22px;height:22px;background:#1565C0;display:flex;align-items:center;justify-content:center;color:#fff;border-radius:3px">' + icon('check', 15) + '</span>'
-      : (rec ? (overdue(rec, t) ? '<i class="d18 rev"></i>' : '<i class="d18 mem"></i>') : '<i class="d18 unm"></i>');
-    var chips = '';
-    if(rec){
-      chips = '<div class="v-chips" style="margin-top:5px">' +
-        '<span class="v-chip g">تسجيل: ' + fmtDate(rec.m) + '</span>' +
-        '<span class="v-chip r">' + (rec.i <= 0 ? 'المراجعة منتهية' : (overdue(rec, t) ? 'مستحق: ' : 'قادم: ') + fmtDate(nextRev(rec))) + '</span>' +
-        (row.partial ? '<span class="v-chip" style="background:var(--row);color:var(--sub)">' + ar(row.recorded) + ' من ' + ar(row.total) + '</span>' : '') +
-        '</div>';
-    }
-    return '<div class="v-row' + (isSel ? ' sel' : '') + '" data-row="' + row.idx + '">' +
-      '<span class="v-dot">' + dot + '</span>' +
-      '<div style="flex:1;min-width:0"><div class="v-pn">' + esc(row.label) + '</div>' +
-      (row.sub ? '<div style="font-size:12px;color:var(--sub);margin-top:2px">' + esc(row.sub) + '</div>' : '') +
-      chips + '</div></div>';
-  }).join('') + '</div>';
-
-  var sel = Object.keys(REC.sel).map(function(k){ return REC.rows[+k]; }).filter(Boolean);
-  var nums = [];
-  sel.forEach(function(r){ nums = nums.concat(r.hadiths); });
-  var bar = '<div class="v-bar"><div class="top">' +
-    '<div class="per">' + (sel.length ? ar(sel.length) + ' محدَّد' : 'اختر صفوفًا للتسجيل') + '</div>' +
-    '<button class="chip" id="btn-iv">' + icon('clock', 15) + ' ' + ivLabel(REC.iv || S.interval) + '</button>' +
-    '</div>' +
-    '<div class="btns">' +
-    '<button class="mem" id="btn-mem" ' + (sel.length ? '' : 'disabled style="opacity:.45"') + '>حفظ</button>' +
-    '<button class="rev" id="btn-rev" ' + (sel.length ? '' : 'disabled style="opacity:.45"') + '>مراجعة</button>' +
-    '<button class="rm" id="btn-rm" ' + (sel.length ? '' : 'disabled style="opacity:.45"') + '>مسح</button>' +
-    '</div></div>';
-  return head + body + bar;
 }
-
-/* ---------- تحميل بيانات كتاب ---------- */
-function loadBook(v){
-  if(QB[v]) return Promise.resolve(QB[v]);
-  return new Promise(function(res, rej){
-    var s = document.createElement('script');
-    s.src = 'data/qb' + v + '.js?v=1';
-    s.onload = function(){
-      QB[v] = (window.RAFIQ_QB && window.RAFIQ_QB[v]) || [];
-      res(QB[v]);
-    };
-    s.onerror = function(){ rej(new Error('load')); };
-    document.head.appendChild(s);
-  });
-}
-
-/* ---------- القارئ ---------- */
-var RD = {v:0, n:0, list:[], start:0, count:0, fs:0};
-function readScreen(v, n){
-  if(RD.v !== v || RD.n !== n){ RD = {v:v, n:n, list:[], start:0, count:0, fs:0}; }
-  var bk = bookName(v);
-  if(!QB[v]){
-    return '<div class="empty">بنجهّز الكتاب…</div>';
-  }
-  var pool = QB[v];
-  var idx = 0;
-  for(var i = 0; i < pool.length; i++) if(pool[i].n === n){ idx = i; break; }
-  var fs = RD.fs || S.fontSize;
-  var paper = S.paper || 0;
-  var start = Math.max(0, Math.min(idx, pool.length - 1));
-  var end = Math.min(pool.length, start + 30);
-  var html = '';
-  var lastKey = '';
-  for(var k = start; k < end; k++){
-    var hd = pool[k];
-    var key = hd.k + '|' + hd.b;
-    if(key !== lastKey && (hd.k || hd.b)){
-      html += '<div class="bookh"><span>' + esc(hd.k || bk) + '</span><span>' + esc(hd.b || '') + '</span></div>';
-      lastKey = key;
-    }
-    html += '<div class="hitem"><div class="hnum">' + ar(hd.n) + '</div><div class="hbody">' +
-      '<div class="h-rawi">' + esc(hd.sf || hd.s) + '</div>' +
-      '<div class="h-matn" style="font-size:' + fs + 'px;line-height:' + (fs * 2.05) + 'px">' + esc(hd.m || hd.h) + '</div>' +
-      '</div></div>';
-  }
-  RD.start = start; RD.count = end;
-  return '<div class="rtools" style="display:flex;gap:6px;padding:6px 8px;background:var(--card);box-shadow:var(--sh1);flex-wrap:wrap">' +
-    '<button class="navbtn" id="fs-plus" aria-label="أكبر">+</button>' +
-    '<button class="navbtn" id="fs-minus" aria-label="أصغر">−</button>' +
-    '<button class="navbtn" id="btn-colors" aria-label="الألوان">' + icon('palette', 20) + '</button>' +
-    '<button class="navbtn" id="btn-index" aria-label="الفهرس">' + icon('list', 20) + '</button>' +
-    '<button class="navbtn" id="btn-jump" aria-label="انتقل">' + icon('search', 20) + '</button>' +
-    '<button class="navbtn" id="btn-rec" aria-label="تسجيل">' + icon('check', 20) + '</button>' +
-    '<div style="flex:1"></div><div style="font-size:12px;color:var(--sub);align-self:center">الحديث ' + ar(pool[start].n) + ' · ' + ar(pool.length) + '</div>' +
-    '</div>' +
-    '<div id="reader-body">' + html + '</div>' +
-    (end < pool.length ? '<button class="btn ghost" id="more" style="width:calc(100% - 24px);margin:10px 12px">المزيد · ' + ar(pool.length - end) + ' حديثًا</button>' : '');
-}
-
-/* ---------- الإعدادات (أساسية) ---------- */
-
-
-
-/* ---------- قائمة حسب الحالة ---------- */
-function listScreen(mode){
-  var t = today();
-  var titles = ['المحفوظ', 'يحتاج مراجعة', 'غير المحفوظ'];
-  var out = [];
-  BOOKS.forEach(function(bk){
-    rowsOf(bk.v, S.unit, S.perPage).forEach(function(row){
-      var stt = !row.rec ? 2 : (overdue(row.rec, t) ? 1 : 0);
-      if(stt === mode) out.push({bk:bk, row:row});
-    });
-  });
-  var unitWord = S.unit === 'page' ? 'صفحة' : 'حديث';
-  var h = '<div class="v-head"><div class="t">' + titles[mode] + '</div><div class="s">' + ar(out.length) + ' ' + unitWord + '</div></div>';
-  if(!out.length) return h + '<div class="empty" style="margin:12px">مفيش حاجة هنا لسه.</div>';
-  var lastBook = '';
-  out.forEach(function(x){
-    if(x.bk.name !== lastBook){
-      h += '<div class="v-book">' + esc(x.bk.name) + '</div>';
-      lastBook = x.bk.name;
-    }
-    var info = '';
-    if(x.row.rec){
-      info = x.row.rec.i <= 0 ? 'المراجعة منتهية'
-        : (overdue(x.row.rec, t) ? '⚠ مستحق ' : 'قادم ') + fmtDate(nextRev(x.row.rec));
-    } else info = 'غير محفوظ';
-    h += '<div class="v-row" data-open="' + x.bk.v + ':' + x.row.hadiths[0] + '">' +
-      '<span class="v-dot">' + (mode === 0 ? '<i class="d18 mem"></i>' : mode === 1 ? '<i class="d18 rev"></i>' : '<i class="d18 unm"></i>') + '</span>' +
-      '<div style="flex:1;min-width:0"><div class="v-pn">' + esc(x.row.label) + '</div>' +
-      (x.row.sub ? '<div style="font-size:12px;color:var(--sub);margin-top:2px">' + esc(x.row.sub) + '</div>' : '') + '</div>' +
-      '<div style="font-size:12px;color:' + (mode === 1 ? 'var(--miss)' : 'var(--sub)') + '">' + info + '</div></div>';
-  });
-  return h;
-}
-
-
-/* ---------- جدول المراجعة ---------- */
-var SCH = {tab:0};
-function arCount(n, one, two, few, many){
-  if(n === 1) return one;
-  if(n === 2) return two;
-  if(n >= 3 && n <= 10) return ar(n) + ' ' + few;
-  return ar(n) + ' ' + many;
-}
-function scheduleScreen(){
-  var t = today();
-  var tomorrow = dayStart(t + DAY), weekEnd = dayStart(t + 7 * DAY);
-  var items = [];
-  sources().forEach(function(src){
-    rowsFor(src.kind, src.id, S.unit, S.perPage).forEach(function(row){
-      if(!row.rec || row.rec.i <= 0) return;
-      items.push({v:src.id, kind:src.kind, name:src.name, label:row.label, at:dayStart(nextRev(row.rec))});
-    });
-  });
-  var rows = items.filter(function(it){
-    if(SCH.tab === 0) return it.at <= t;
-    if(SCH.tab === 1) return it.at === tomorrow;
-    if(SCH.tab === 2) return it.at > tomorrow && it.at <= weekEnd;
-    return true;
-  }).sort(function(a, b){ return a.at - b.at || a.v - b.v; });
-
-  var tabs = ['اليوم', 'بكرة', 'هذا الأسبوع', 'الكل'];
-  var h = '<div class="a-tabs" style="justify-content:center">' + tabs.map(function(lb, i){
-    return '<button class="t' + (SCH.tab === i ? ' on' : '') + '" data-tab="' + i + '">' + lb + '</button>';
-  }).join('') + '</div>';
-
-  if(!rows.length){
-    return h + '<div class="empty" style="margin:16px;text-align:center">' +
-      '<div style="font-size:40px;color:var(--miss)">✓</div>' +
-      '<div style="font-size:16px;font-weight:700;color:var(--miss);margin-top:6px">لا توجد مراجعات مستحقة</div>' +
-      '<div style="font-size:14px;margin-top:4px">سجّل حفظك أولًا من «تسجيل ومتابعة الحفظ»</div></div>';
-  }
-
-  var byDay = {};
-  rows.forEach(function(it){ (byDay[it.at] = byDay[it.at] || []).push(it); });
-  Object.keys(byDay).map(Number).sort(function(a, b){ return a - b; }).forEach(function(day){
-    var late = day < t;
-    h += '<div class="s-day">' + (late ? '⚠ ' : '') + fmtDate(day) + '</div>';
-    var byBook = {};
-    byDay[day].forEach(function(it){ (byBook[it.v] = byBook[it.v] || []).push(it); });
-    Object.keys(byBook).forEach(function(v){
-      var list = byBook[v];
-      var word = S.unit === 'page'
-        ? arCount(list.length, 'صفحة واحدة', 'صفحتان', 'صفحات', 'صفحة')
-        : arCount(list.length, 'حديث واحد', 'حديثان', 'أحاديث', 'حديثًا');
-      h += '<div class="s-card"><div style="flex:1;min-width:0">' +
-        '<div class="t" style="font-weight:700">' + esc(list[0].name) + ' · ' + word + '</div>' +
-        '<div style="font-size:12px;color:var(--sub);margin-top:2px">' + fmtDate(day) + '</div></div>' +
-        '<button class="a-btn miss" data-rec="' + v + '">مراجعة</button></div>';
-    });
-  });
-  return h;
-}
-
-
-/* ---------- من الراوي ---------- */
-var QZ = null;
-function rawiStats(){
-  var out = {};
-  BOOKS.forEach(function(bk){ out[bk.v] = {a:0, c:0}; });
-  var q = S.quiz || {};
-  Object.keys(q).forEach(function(k){
-    var v = +k.split(':')[0];
-    if(!out[v]) return;
-    out[v].a++; if(q[k].c) out[v].c++;
-  });
-  return out;
-}
-function rawiScreen(){
-  var st = rawiStats();
-  var ra = S.rawi || {a:0,c:0,la:0,lc:0};
-  var pct = ra.a ? Math.round(ra.c * 100 / ra.a) : 0;
-  var h = '<div class="a-line" style="padding:12px">' +
-    '<div style="display:flex;justify-content:space-between;align-items:baseline"><div style="font-size:15px;font-weight:700;color:var(--mem)">الإجمالي في الكتب الثلاثة</div>' +
-    '<div style="font-size:13px;color:var(--sub)">' + (ra.a ? ar(pct) + ' %' : 'لم تُختبر بعد') + '</div></div>' +
-    '<div class="bar" style="height:20px;border-radius:10px;background:var(--none);overflow:hidden;margin-top:8px;position:relative">' +
-    '<i style="position:absolute;right:0;top:0;bottom:0;background:var(--mem);width:' + (ra.a ? Math.max(4, pct) : 0) + '%"></i></div>' +
-    (ra.a ? '<div style="display:flex;justify-content:space-between;font-size:12px;color:var(--sub);margin-top:6px"><span>آخر جلسة: ' + ar(ra.lc) + ' من ' + ar(ra.la) + '</span><span>الإجمالي: ' + ar(ra.c) + ' من ' + ar(ra.a) + '</span></div>' : '') +
-    '</div>';
-  h += '<div class="a-cards" style="padding-top:10px">';
-  BOOKS.forEach(function(bk){
-    var s2 = st[bk.v] || {a:0,c:0};
-    var p2 = s2.a ? Math.round(s2.c * 100 / s2.a) : 0;
-    h += '<button class="a-big" data-quiz="' + bk.v + '" style="align-items:flex-start;flex-direction:column;gap:6px">' +
-      '<div style="display:flex;align-items:center;gap:10px;width:100%">' +
-      '<div class="ic" style="background:var(--mem12);color:var(--mem)">' + icon('people', 22) + '</div>' +
-      '<div class="tx"><div class="tt" style="color:var(--mem)">' + esc(bk.name) + '</div>' +
-      '<div class="ss">' + (s2.a ? ar(s2.c) + ' من ' + ar(s2.a) + ' صحيح · ' + ar(p2) + ' %' : 'لم تُختبر بعد · ' + ar(bk.n) + ' سؤالًا') + '</div></div>' +
-      '<div class="ar">‹</div></div></button>';
-  });
-  h += '</div><div class="hint" style="margin:10px 14px">كل سؤال: طرف الحديث، واختيار من أربعة أسماء رواته من نفس الكتاب. عشرة أسئلة في الجلسة.</div>';
-  return h;
-}
-
-function startQuiz(v, sectionIdx){
-  var pool = (QB[v] || []).slice();
-  if(sectionIdx >= 0 && sectionIdx !== null && sectionIdx !== undefined){
-    var secs = SECS[String(v)] || [];
-    var sec = secs[sectionIdx];
-    if(sec) pool = pool.filter(function(hd){ return hd.k === sec.k && hd.b === sec.b; });
-  }
-  pool = pool.filter(function(hd){ return hd.s && hd.h; });
-  if(!pool.length){ toast('مفيش أسئلة'); return; }
-  for(var i = pool.length - 1; i > 0; i--){ var j = Math.floor(Math.random() * (i + 1)); var t = pool[i]; pool[i] = pool[j]; pool[j] = t; }
-  var n = Math.min(10, pool.length);
-  QZ = {v:v, label:bookName(v), pool:pool.slice(0, n), i:0, chosen:-1, correct:0, answered:0, done:false, opts:null};
-  go('#/quiz');
-}
-
-function quizScreen(){
-  if(!QZ) return '<div class="empty">لا يوجد اختبار مفتوح</div>';
-  if(QZ.done){
-    var pct = QZ.answered ? Math.round(QZ.correct * 100 / QZ.answered) : 0;
-    return '<div style="padding:16px"><div class="a-line" style="padding:14px;text-align:center">' +
-      '<div style="font-size:15px;font-weight:700;color:var(--text)">' + esc(QZ.label) + '</div>' +
-      '<div style="font-size:34px;font-weight:800;color:var(--mem);margin:8px 0">' + ar(pct) + ' %</div>' +
-      '<div style="font-size:15px;font-weight:700;color:var(--text)">أجبت ' + ar(QZ.correct) + ' من ' + ar(QZ.answered) + ' صحيحًا</div>' +
-      '</div><button class="a-btn mem" id="qz-again" style="width:100%;height:46px;margin-top:14px;font-size:16px">أعد الاختبار</button>' +
-      '<button class="a-btn ghost" id="qz-back" style="width:100%;height:46px;margin-top:8px;font-size:16px">رجوع</button></div>';
-  }
-  var h = QZ.pool[QZ.i];
-  var opts = QZ.opts;
-  if(!opts){
-    var set = [h.s];
-    (h.d || []).forEach(function(x){ if(x && set.indexOf(x) < 0 && set.length < 4) set.push(x); });
-    while(set.length < 4 && set.length < (h.d || []).length + 1) set.push('');
-    for(var i = set.length - 1; i > 0; i--){ var j = Math.floor(Math.random() * (i + 1)); var t = set[i]; set[i] = set[j]; set[j] = t; }
-    opts = set.filter(Boolean);
-    QZ.opts = opts;
-  }
-  var answered = QZ.chosen >= 0;
-  var stem = h.h || '';
-  var sep = stem.indexOf(': ');
-  var hasPrefix = sep > 0 && sep < 90 && (stem.indexOf('في باب') === 0 || stem.indexOf('في كتاب') === 0);
-  var body = hasPrefix ? stem.slice(sep + 2) : stem;
-  var meta = bookName(QZ.v) + (h.k && h.k !== bookName(QZ.v) ? ' · ' + h.k : '') + (h.b ? ' · ' + h.b : '');
-  var html = '<div style="padding:8px 10px 0"><div style="font-size:13px;color:var(--sub);padding:0 4px 6px">سؤال ' + ar(QZ.i + 1) + ' من ' + ar(QZ.pool.length) + '</div>' +
-    '<div class="card" style="padding:12px">' +
-    '<div style="font-size:12px;color:var(--sub)">' + esc(meta) + '</div>' +
-    (hasPrefix ? '<div style="font-size:13px;font-weight:700;color:var(--mem);text-align:center;margin:6px 0">' + esc(stem.slice(0, sep)) + '</div>' : '') +
-    '<div class="h-matn" style="text-align:center;padding:8px 2px;font-size:19px;line-height:40px">' + esc(body) + '</div>' +
-    '<div style="font-size:15px;font-weight:700;color:#1565C0;text-align:center;margin-top:8px">مَن راوي هذا الحديث؟</div>' +
-    '</div>';
-  html += '<div style="margin-top:10px">' + opts.map(function(name, idx){
-    var isCorrect = name === h.s;
-    var mine = answered && QZ.chosen === idx;
-    var cls = 'qopt';
-    if(answered){ if(isCorrect) cls += ' ok'; else if(mine) cls += ' bad'; else cls += ' dim'; }
-    return '<button class="' + cls + '" data-opt="' + idx + '" style="display:block;width:100%;margin-bottom:9px">' + esc(name) + '</button>';
-  }).join('') + '</div>';
-  if(answered){
-    html += '<div style="margin:10px 2px 0;font-size:14px;font-weight:700;color:' + (opts[QZ.chosen] === h.s ? '#2f6b32' : '#a3341f') + '">' +
-      (opts[QZ.chosen] === h.s ? 'إجابة صحيحة' : 'الصحيح: ' + esc(h.s)) + '</div>' +
-      '<button class="a-btn mem" id="qz-next" style="width:100%;height:46px;margin-top:12px;font-size:16px">' +
-      (QZ.i + 1 >= QZ.pool.length ? 'النتيجة' : 'السؤال التالي') + '</button>';
-  }
-  html += '</div>';
-  return html;
-}
-
-function quizAnswer(idx){
-  if(!QZ || QZ.chosen >= 0) return;
-  var h = QZ.pool[QZ.i];
-  var picked = QZ.opts[idx];
-  var ok = picked === h.s;
-  QZ.chosen = idx; QZ.answered++;
-  if(ok) QZ.correct++;
-  S.quiz = S.quiz || {};
-  S.quiz[QZ.v + ':0:' + h.n] = {a:1, c:ok ? 1 : 0};
-  S.rawi = S.rawi || {a:0,c:0,la:0,lc:0};
-  S.rawi.a++; if(ok) S.rawi.c++;
-  save();
-  render();
-}
-
-
-/* ---------- مجلداتي ---------- */
-function foldersScreen(){
-  var fs = S.folders || [];
-  var t = today();
-  var h = '<div class="a-cards" style="padding-top:4px">' +
-    '<button class="a-big" id="add-folder" style="justify-content:center;background:var(--mem);color:#fff">' +
-    '<div class="tx" style="text-align:center"><div class="tt" style="color:#fff">إضافة مجلد</div></div></button>' +
-    '<div class="hint" style="margin:2px 4px 10px">اسم من اختيارك وعدد صفحات. التتبع شغال عادي من غير أي ملف.</div>';
-  if(!fs.length){
-    h += '<div class="empty">مفيش مجلدات لسه. أضف مجلد باسم الكتاب اللي بتحفظه وعدد صفحاته.</div>';
-  }
-  fs.forEach(function(f){
-    var rows = folderRows(f);
-    var g = 0, r = 0, n = 0;
-    rows.forEach(function(row){ if(!row.rec) n++; else if(overdue(row.rec, t)) r++; else g++; });
-    var pct = rows.length ? Math.round(g * 100 / rows.length) : 0;
-    h += '<button class="a-big" data-frec="' + f.id + '" style="align-items:flex-start;flex-direction:column;gap:6px">' +
-      '<div style="display:flex;align-items:center;gap:10px;width:100%">' +
-      '<div class="ic" style="background:var(--mem12);color:var(--mem)">' + icon('folder', 22) + '</div>' +
-      '<div class="tx"><div class="tt">' + esc(f.name) + '</div><div class="ss">' + ar(f.pages) + ' صفحة</div></div>' +
-      '<div class="ar">‹</div></div>' +
-      '<div style="display:flex;gap:6px;flex-wrap:wrap;width:100%">' +
-      '<span class="v-chip g">' + ar(g) + ' محفوظ</span>' +
-      '<span class="v-chip r">' + ar(r) + ' للمراجعة</span>' +
-      '<span class="v-chip" style="background:var(--row);color:var(--sub)">' + ar(n) + ' غير محفوظ</span>' +
-      '<span class="v-chip" style="background:var(--mem12);color:var(--mem)">' + ar(pct) + ' %</span>' +
-      '</div></button>';
-  });
-  h += '</div>';
-  return h;
-}
-function wireFolders(){
-  var view = el('view');
-  var add = el('add-folder');
-  if(add) add.onclick = function(){
-    openDlg('<div class="dlg-t">مجلد جديد</div><div class="dlg-sub">اسم المجلد وعدد صفحاته.</div>' +
-      '<input class="sd-in" id="f-name" placeholder="اسم المجلد">' +
-      '<input class="sd-in" id="f-pages" inputmode="numeric" placeholder="عدد الصفحات">' +
-      '<div class="dlg-a"><button class="btn ghost" data-close>إلغاء</button><button class="btn green" id="f-ok">إضافة</button></div>');
-    el('f-ok').onclick = function(){
-      var nm = (el('f-name').value || '').trim();
-      var pg = parseInt(String(el('f-pages').value).replace(/[٠-٩]/g, function(d){ return ARD.indexOf(d); }), 10);
-      if(!nm){ toast('اكتب اسم المجلد'); return; }
-      if(!pg || pg < 1 || pg > 3000){ toast('عدد الصفحات غير صحيح'); return; }
-      S.folders = S.folders || [];
-      var id = 1000 + (S.folders.length ? Math.max.apply(null, S.folders.map(function(f){ return f.id; })) - 999 : 0);
-      S.folders.push({id:id, name:nm, pages:pg});
-      save(); closeDlg(); render();
-      toast('اتضاف المجلد');
-    };
-  };
-  Array.prototype.forEach.call(view.querySelectorAll('[data-frec]'), function(b){
-    b.onclick = function(){ go('#/frec/' + b.getAttribute('data-frec')); };
-  });
-}
-
 /* ---------- الإعدادات: نفس شاشة التطبيق ---------- */
 var VERSION = '1.4.66';
 function gv(k, d){ return (S[k] === undefined || S[k] === null) ? d : S[k]; }
@@ -1316,7 +606,7 @@ function settingsScreen(){
     rowHTML({label:'وقت التنبيه', icon:'clock', tint:'#1565C0', act:'hour',
       trail:'<span class="v" style="font-size:22px;font-weight:700;color:var(--mem)">' + hourLabel(gv('hour',8)) + '</span>'}) +
     rowHTML({label:'استثناء من تحسين البطارية', value: 'غير مُستثنى', icon:'battery', tint:'#2E7D32', act:'battery'}) +
-    '</div><div class="hint" style="text-align:right;margin:6px 18px 0">بعض الأجهزة تؤخّر التنبيهات لتوفير البطارية؛ الاستثناء يجعلها تصل في وقتها. اختياري.</div></div>';
+    '</div><div class="hint" style="text-align:right;margin:6px 18px 0">المتصفح مايضمنش تنبيه في الخلفية زي التطبيق: التنبيه بيوصل لما الصفحة تكون مفتوحة أو التطبيق مضاف للشاشة الرئيسية ومسموح له. جدول المراجعة جوه التطبيق بيوريك المستحق دايمًا.</div></div>';
 
   h += '<div class="asec"><div class="asec-t">اللغة</div><div class="asec-body">' +
     rowHTML({label:'لغة الإظهار', value:'العربية', icon:'translate', tint:'#00695C'}) +
@@ -1355,6 +645,608 @@ function settingsScreen(){
 }
 function hourLabel(h){ var s = h < 12 ? 'ص' : 'م'; var x = h % 12; if(x === 0) x = 12; return ar(x) + ':٠٠ ' + s; }
 
+
+
+/* ---------- القراءة والحفظ ---------- */
+function readPickScreen(){
+  var h = '<div class="a-cards" style="padding-top:6px">';
+  BOOKS.forEach(function(bk){
+    var last = S.last[String(bk.v)] || 0;
+    h += '<button class="a-big" data-read="' + bk.v + '">' +
+      '<div class="ic" style="background:var(--mem12);color:var(--mem)">' + icon('book', 22) + '</div>' +
+      '<div class="tx"><div class="tt" style="color:var(--mem)">' + esc(bk.name) + '</div>' +
+      '<div class="ss">' + ar(bk.n) + ' حديثًا' + (last ? ' · آخر موضع: الحديث ' + ar(last) : '') + '</div></div>' +
+      '<div class="ar">‹</div></button>';
+  });
+  h += '</div>';
+  return h;
+}
+function shareApp(){
+  var txt = 'رفيق حفظ السُّنَّة — تطبيق لمتابعة حفظك ومراجعتك للحديث، ومعه ثلاثة كتب مشكولة: الأربعون النووية، ورياض الصالحين، وعمدة الأحكام.\n' +
+    'للتحميل: https://rafiq-sunnah-apk.hazem-elkashef.workers.dev/rafiq.apk';
+  if(navigator.share){ navigator.share({text:txt}).catch(function(){}); return; }
+  if(navigator.clipboard){ navigator.clipboard.writeText(txt).then(function(){ toast('اتنسخ النص'); }); return; }
+  toast('المشاركة مش متاحة هنا');
+}
+
+
+
+
+
+/* ---------- التنبيهات ---------- */
+var remTimer = null;
+function nextReminderMs(){
+  var h = gv('hour', 8);
+  var now = new Date();
+  var at = new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, 0, 0, 0);
+  if(at.getTime() <= now.getTime()) at = new Date(at.getTime() + DAY);
+  return at.getTime() - now.getTime();
+}
+function fireReminder(){
+  if(!gv('reminderOn', false)) return;
+  if(!window.Notification || Notification.permission !== 'granted') return;
+  var t = today();
+  var due = 0;
+  sources().forEach(function(src){
+    rowsFor(src.kind, src.id, S.unit, S.perPage).forEach(function(row){
+      if(row.rec && overdue(row.rec, t)) due++;
+    });
+  });
+  var body = due ? ('عندك ' + ar(due) + ' صف مستحق للمراجعة النهارده') : 'مفيش مراجعة مستحقة النهارده — افتح التطبيق وزوّد حفظك';
+  try { new Notification('رفيق حفظ السنة', {body:body, icon:'icons/icon-192.png', tag:'rafiq-daily'}); } catch(e){}
+}
+function scheduleReminder(){
+  if(remTimer) { clearTimeout(remTimer); remTimer = null; }
+  if(!gv('reminderOn', false)) return;
+  var ms = nextReminderMs();
+  if(ms > 0 && ms < 2147483000){
+    remTimer = setTimeout(function(){ fireReminder(); scheduleReminder(); }, ms);
+  }
+}
+/* ---------- جدول المراجعة ---------- */
+var SCH = {tab:0};
+function scheduleScreen(){
+  var t = today();
+  var week = t + 7 * DAY;
+  var items = [];
+  sources().forEach(function(src){
+    rowsFor(src.kind, src.id, S.unit, S.perPage).forEach(function(row){
+      if(!row.rec) return;
+      var due = nextRev(row.rec);
+      if(due === Infinity) return;
+      items.push({src:src, row:row, due:dayStart(due), late:overdue(row.rec, t)});
+    });
+  });
+  var list = items.filter(function(it){
+    if(SCH.tab === 0) return it.late || it.due <= t;
+    if(SCH.tab === 1) return it.due <= week;
+    return true;
+  }).sort(function(a, b){ return a.due - b.due; });
+  var tabs = ['اليوم', 'الأسبوع', 'الكل'];
+  var h = '<div class="a-tabs">' + tabs.map(function(nm, i){
+    return '<button class="a-tab' + (SCH.tab === i ? ' on' : '') + '" data-tab="' + i + '">' + nm + '</button>';
+  }).join('') + '</div>';
+  if(!list.length){
+    h += '<div class="empty" style="margin:20px">' + (SCH.tab === 0 ? 'مفيش مراجعة مستحقة النهارده.' : 'مفيش حاجة في المدى ده.') + '</div>';
+    return h;
+  }
+  h += '<div class="v-list">';
+  list.forEach(function(it){
+    var nm = it.row.hadiths.length > 1 ? ('حديث ' + ar(it.row.hadiths[0]) + '–' + ar(it.row.hadiths[it.row.hadiths.length - 1])) : it.row.label;
+    h += '<div class="v-row" data-open="' + it.src.id + ':' + it.row.hadiths[0] + '">' +
+      '<span class="v-dot">' + (it.late ? '<i class="d18" style="background:var(--miss)"></i>' : '<i class="d18" style="background:var(--mem)"></i>') + '</span>' +
+      '<div style="flex:1"><div class="v-pn">' + esc(it.src.name) + '</div>' +
+      '<div style="font-size:12px;color:var(--sub)">' + esc(nm) + ' · ' + (it.late ? 'متأخرة' : fmtDate(it.due)) + '</div></div>' +
+      '<span class="v-chip ' + (it.late ? 'r' : 'g') + '">' + (it.late ? 'متأخرة' : 'مستحقة') + '</span></div>';
+  });
+  h += '</div>';
+  return h;
+}
+
+/* ---------- من الراوي: اختيار الكتاب ---------- */
+function rawiScreen(){
+  var t = today();
+  var rw = S.rawi || {a:0, c:0, la:0, lc:0};
+  var pct = rw.a ? Math.round(rw.c * 100 / rw.a) : 0;
+  var h = '<div class="a-line" style="padding:12px;margin:8px 10px 4px">' +
+    '<div style="display:flex;align-items:center"><div style="font-size:15px;font-weight:700;color:var(--mem)">من الراوي</div>' +
+    '<div style="flex:1"></div><div style="font-size:12px;color:var(--sub)">الإجمالي في الكتب الثلاثة</div></div>' +
+    '<div style="height:20px;background:var(--row);border-radius:10px;overflow:hidden;margin:14px 0 6px">' +
+    '<div style="height:100%;width:' + pct + '%;background:var(--mem)"></div></div>' +
+    (rw.a === 0
+      ? '<div style="font-size:13px;color:var(--sub);text-align:center">لم تُختبر بعد — اختبر نفسك في الرواة</div>'
+      : '<div style="display:flex;font-size:12px;color:var(--text)"><div>آخر جلسة: ' + ar(rw.lc) + ' من ' + ar(rw.la) + '</div>' +
+        '<div style="flex:1"></div><div style="color:var(--sub);font-size:13px">الإجمالي: ' + ar(rw.c) + ' من ' + ar(rw.a) + '</div></div>') +
+    '</div>';
+  h += '<div class="a-cards" style="padding-top:6px">';
+  BOOKS.forEach(function(bk){
+    var rows = rowsOf(bk.v, S.unit, S.perPage);
+    var g = 0, r = 0, n = 0;
+    rows.forEach(function(row){
+      if(!row.rec) n++;
+      else if(overdue(row.rec, t)) r++;
+      else g++;
+    });
+    h += '<button class="a-big" data-quiz="' + bk.v + '" style="align-items:flex-start;flex-direction:column;gap:6px">' +
+      '<div style="display:flex;align-items:center;gap:10px;width:100%">' +
+      '<div class="ic" style="background:var(--mem12);color:var(--mem)">' + icon('people', 22) + '</div>' +
+      '<div class="tx"><div class="tt" style="color:var(--mem)">' + esc(bk.name) + '</div>' +
+      '<div class="ss">اختبر نفسك في رواته</div></div><div class="ar">‹</div></div>' +
+      '<div style="display:flex;gap:6px;flex-wrap:wrap;width:100%">' +
+      '<span class="v-chip g">' + ar(g) + ' محفوظ</span>' +
+      '<span class="v-chip r">' + ar(r) + ' للمراجعة</span>' +
+      '<span class="v-chip" style="background:var(--row);color:var(--sub)">' + ar(n) + ' غير محفوظ</span>' +
+      '</div></button>';
+  });
+  h += '</div>';
+  return h;
+}
+
+/* ---------- قوائم المحفوظ / للمراجعة / غير المحفوظ ---------- */
+function listScreen(mode){
+  var t = today();
+  var out = [];
+  sources().forEach(function(src){
+    rowsFor(src.kind, src.id, S.unit, S.perPage).forEach(function(row){
+      var st = !row.rec ? 2 : (overdue(row.rec, t) ? 1 : 0);
+      if(st === mode) out.push({src:src, row:row});
+    });
+  });
+  if(!out.length) return '<div class="empty" style="margin:20px">مفيش حاجة هنا لسه.</div>';
+  var h = '<div class="v-list">';
+  out.slice(0, 400).forEach(function(it){
+    var nm = it.row.hadiths.length > 1 ? ('حديث ' + ar(it.row.hadiths[0]) + '–' + ar(it.row.hadiths[it.row.hadiths.length - 1])) : it.row.label;
+    h += '<div class="v-row" data-open="' + it.src.id + ':' + it.row.hadiths[0] + '">' +
+      '<span class="v-dot"><i class="d18 ' + (mode === 0 ? '' : mode === 1 ? '' : 'unm') + '" style="background:' + (mode === 0 ? 'var(--mem)' : mode === 1 ? 'var(--miss)' : 'var(--line)') + '"></i></span>' +
+      '<div style="flex:1"><div class="v-pn">' + esc(it.src.name) + '</div>' +
+      '<div style="font-size:12px;color:var(--sub)">' + esc(nm) + '</div></div><div class="ar">‹</div></div>';
+  });
+  h += '</div>';
+  if(out.length > 400) h += '<div class="empty" style="margin:12px">معروض أول ٤٠٠ صف.</div>';
+  return h;
+}
+
+/* ---------- مجلداتي ---------- */
+function idb(){
+  return new Promise(function(res, rej){
+    var rq = indexedDB.open('rafiq_files', 1);
+    rq.onupgradeneeded = function(){ rq.result.createObjectStore('f'); };
+    rq.onsuccess = function(){ res(rq.result); };
+    rq.onerror = function(){ rej(rq.error); };
+  });
+}
+function idbPut(key, blob){
+  return idb().then(function(db){
+    return new Promise(function(res, rej){
+      var tx = db.transaction('f', 'readwrite');
+      tx.objectStore('f').put(blob, key);
+      tx.oncomplete = function(){ res(1); };
+      tx.onerror = function(){ rej(tx.error); };
+    });
+  });
+}
+function idbGet(key){
+  return idb().then(function(db){
+    return new Promise(function(res, rej){
+      var tx = db.transaction('f', 'readonly');
+      var rq = tx.objectStore('f').get(key);
+      rq.onsuccess = function(){ res(rq.result || null); };
+      rq.onerror = function(){ rej(rq.error); };
+    });
+  });
+}
+function idbDel(key){
+  return idb().then(function(db){
+    return new Promise(function(res){
+      var tx = db.transaction('f', 'readwrite');
+      tx.objectStore('f').delete(key);
+      tx.oncomplete = function(){ res(1); };
+    });
+  });
+}
+function foldersScreen(){
+  var t = today();
+  var fs = S.folders || [];
+  var h = '<div class="a-cards" style="padding-top:4px">';
+  if(!fs.length){
+    h += '<div class="empty" style="margin:14px">لسه مفيش مجلدات. ضيف مجلد باسمه وعدد صفحاته، ولو عايز اربط بيه ملف PDF أو وورد تقراه من هنا.</div>';
+  }
+  fs.forEach(function(f){
+    var rows = folderRows(f);
+    var done = rows.filter(function(r){ return r.rec; }).length;
+    var pct = rows.length ? Math.round(done * 100 / rows.length) : 0;
+    h += '<div class="a-big" style="align-items:flex-start;flex-direction:column;gap:6px">' +
+      '<div style="display:flex;align-items:center;gap:10px;width:100%">' +
+      '<div class="ic" style="background:var(--mem12);color:var(--mem)">' + icon('folder', 22) + '</div>' +
+      '<div class="tx" data-folder="' + f.id + '"><div class="tt" style="color:var(--mem)">' + esc(f.name) + '</div>' +
+      '<div class="ss">' + ar(f.pages) + ' صفحة · ' + ar(pct) + '٪</div></div>' +
+      '<button class="navbtn" data-edit="' + f.id + '" style="margin-inline-start:auto">' + icon('edit', 18) + '</button></div>' +
+      '<div style="display:flex;gap:6px;flex-wrap:wrap;width:100%">' +
+      '<button class="pbtn" data-file="' + f.id + '" style="height:34px;font-size:12px">' + (f.file ? 'الملف: ' + esc(f.file.name.slice(0, 18)) : 'اربط ملف PDF/وورد') + '</button>' +
+      (f.file ? '<button class="pbtn" data-openfile="' + f.id + '" style="height:34px;font-size:12px">افتح الملف</button>' : '') +
+      '<button class="pbtn" data-del="' + f.id + '" style="height:34px;font-size:12px;color:var(--miss);border-color:var(--miss)">حذف</button>' +
+      '</div></div>';
+  });
+  h += '</div>';
+  h += '<div style="padding:12px"><button class="q-main" id="f-add">مجلد جديد</button></div>';
+  return h;
+}
+function wireFolders(){
+  var view = el('view');
+  Array.prototype.forEach.call(view.querySelectorAll('[data-folder]'), function(b){
+    b.onclick = function(){ go('#/rec/folder/' + b.getAttribute('data-folder')); };
+  });
+  Array.prototype.forEach.call(view.querySelectorAll('[data-edit]'), function(b){
+    b.onclick = function(e){ e.stopPropagation(); folderDialog(b.getAttribute('data-edit')); };
+  });
+  Array.prototype.forEach.call(view.querySelectorAll('[data-del]'), function(b){
+    b.onclick = function(e){
+      e.stopPropagation();
+      var id = b.getAttribute('data-del');
+      var f = (S.folders || []).filter(function(x){ return x.id === id; })[0];
+      confirmBox('حذف المجلد', 'هتحذف «' + (f ? f.name : '') + '» وسجلاته. مش هينفع نرجّعها.', 'حذف', function(){
+        S.folders = (S.folders || []).filter(function(x){ return x.id !== id; });
+        folderRowsCacheClear(id);
+        idbDel('file_' + id).catch(function(){});
+        save(); render();
+      }, true);
+    };
+  });
+  Array.prototype.forEach.call(view.querySelectorAll('[data-file]'), function(b){
+    b.onclick = function(e){ e.stopPropagation(); pickFile(b.getAttribute('data-file')); };
+  });
+  Array.prototype.forEach.call(view.querySelectorAll('[data-openfile]'), function(b){
+    b.onclick = function(e){
+      e.stopPropagation();
+      var id = b.getAttribute('data-openfile');
+      idbGet('file_' + id).then(function(blob){
+        if(!blob){ toast('الملف مش موجود على الجهاز ده'); return; }
+        var u = URL.createObjectURL(blob);
+        window.open(u, '_blank');
+      }).catch(function(){ toast('مش قادر أفتح الملف'); });
+    };
+  });
+  var ad = el('f-add');
+  if(ad) ad.onclick = function(){ folderDialog(''); };
+}
+function folderRowsCacheClear(){}
+function pickFile(id){
+  var inp = document.createElement('input');
+  inp.type = 'file';
+  inp.accept = '.pdf,.doc,.docx,.txt,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+  inp.onchange = function(){
+    var fl = inp.files && inp.files[0];
+    if(!fl) return;
+    var f = (S.folders || []).filter(function(x){ return x.id === id; })[0];
+    if(!f) return;
+    idbPut('file_' + id, fl).then(function(){
+      f.file = {name: fl.name, type: fl.type, size: fl.size};
+      save(); render();
+      toast('الملف اتربط بالمجلد');
+    }).catch(function(){ toast('مش قادر أحفظ الملف'); });
+  };
+  inp.click();
+}
+function folderDialog(id){
+  var f = id ? (S.folders || []).filter(function(x){ return x.id === id; })[0] : null;
+  var nm = f ? f.name : '';
+  var pg = f ? f.pages : 20;
+  openDlg('<div class="dlg-t">' + (f ? 'تعديل المجلد' : 'مجلد جديد') + '</div>' +
+    '<div class="dlg-sub">اسم المجلد وعدد صفحاته. الوحدة هتكون صفحة صفحة.</div>' +
+    '<input class="sd-in" id="f-nm" placeholder="اسم المجلد" value="' + esc(nm) + '">' +
+    '<input class="sd-in" id="f-pg" type="number" min="1" max="2000" value="' + pg + '" style="margin-top:8px">' +
+    '<div class="dlg-btns"><button class="dlg-ok" id="f-save">حفظ</button>' +
+    '<button class="dlg-no" id="f-cancel">إغلاق</button></div>');
+  var sv = el('f-save'), cn = el('f-cancel');
+  if(cn) cn.onclick = closeDlg;
+  if(sv) sv.onclick = function(){
+    var name = (el('f-nm').value || '').trim();
+    var pages = Math.max(1, Math.min(2000, parseInt(el('f-pg').value, 10) || 1));
+    if(!name){ toast('اكتب اسم المجلد'); return; }
+    if(f){ f.name = name; f.pages = pages; }
+    else { S.folders = S.folders || []; S.folders.push({id:'f' + Date.now().toString(36), name:name, pages:pages, file:null}); }
+    save(); closeDlg(); render();
+  };
+}
+/* ---------- من الراوي: الاختبار ---------- */
+var QZ = {v:0, label:'', pool:[], i:0, chosen:-1, cor:0, ans:0, done:false};
+function seedShuffle(arr, seed){
+  var a = arr.slice();
+  var x = seed % 2147483647; if(x <= 0) x += 2147483646;
+  function rnd(){ x = (x * 16807) % 2147483647; return (x - 1) / 2147483646; }
+  for(var i = a.length - 1; i > 0; i--){ var j = Math.floor(rnd() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; }
+  return a;
+}
+function qOptions(h){
+  var list = [h.s];
+  (h.d || []).forEach(function(d){ if(d && d.trim() && list.indexOf(d) < 0) list.push(d); });
+  return seedShuffle(list, h.v * 100003 + (h.p || 0) * 1009 + h.n);
+}
+function startQuiz(v, sections){
+  var pool = (QB[v] || []).filter(function(h){ return !h.x && h.s && h.h; });
+  if(sections && sections.length){
+    var secs = SECS[String(v)] || [];
+    pool = pool.filter(function(h){
+      return sections.some(function(i){ var sec = secs[i]; return sec && h.k === sec.k && h.b === sec.b; });
+    });
+  }
+  if(!pool.length){ toast('مفيش أسئلة في النطاق ده'); return; }
+  QZ = {v:v, label:bookName(v), pool:pool, i:0, chosen:-1, cor:0, ans:0, done:false};
+  go('#/quiz');
+}
+function quizScreen(){
+  var h;
+  if(QZ.done){
+    var pct = QZ.ans ? Math.round(QZ.cor * 100 / QZ.ans) : 0;
+    h = '<div style="padding:16px;text-align:center">' +
+      '<div class="q-card" style="padding:14px">' +
+      '<div style="font-size:15px;font-weight:700;color:var(--text)">' + esc(QZ.label) + '</div>' +
+      '<div style="height:12px;background:var(--row);border-radius:6px;overflow:hidden;margin:12px 0">' +
+      '<div style="height:100%;width:' + pct + '%;background:var(--mem)"></div></div>' +
+      '<div style="font-size:15px;font-weight:700;color:var(--text)">أجبت ' + ar(QZ.cor) + ' من ' + ar(QZ.ans) + ' صحيحًا</div>' +
+      '<div style="font-size:12px;color:var(--sub);margin-top:4px">' + ar(pct) + '٪</div></div>' +
+      '<button class="q-main" id="q-again" style="margin-top:14px">أعد الاختبار</button>' +
+      '<button class="q-out" id="q-back" style="margin-top:8px">رجوع</button></div>';
+    return h;
+  }
+  h = QZ.pool[QZ.i];
+  if(!h) return '<div class="empty">لا يوجد اختبار مفتوح</div>';
+  var opts = qOptions(h);
+  var answered = QZ.chosen >= 0;
+  var stem = h.h || '';
+  var sep = stem.indexOf(': ');
+  var hasBab = sep > 0 && sep < 90 && (stem.indexOf('في باب') === 0 || stem.indexOf('في كتاب') === 0);
+  var out = '<div style="padding:0 10px 12px">';
+  out += '<div style="font-size:13px;color:var(--sub);padding:6px 4px">سؤال ' + ar(QZ.i + 1) + ' من ' + ar(QZ.pool.length) + '</div>';
+  out += '<div class="q-card"><div style="padding:12px">' +
+    '<div style="font-size:12px;color:var(--sub);text-align:right">' + esc(h.k && h.k !== bookName(h.v) ? bookName(h.v) + ' · ' + h.k : bookName(h.v)) + (h.b ? ' · ' + esc(h.b) : '') + '</div>';
+  if(hasBab){
+    out += '<div style="font-size:13px;font-weight:700;color:var(--mem);text-align:center;line-height:1.7;margin-top:6px">' + esc(stem.slice(0, sep)) + '</div>';
+    out += '<div class="h-matn2" style="font-size:19px;line-height:2.1;text-align:center">' + esc(stem.slice(sep + 2)) + '</div>';
+  } else {
+    out += '<div class="h-matn2" style="font-size:19px;line-height:2.1;text-align:center">' + esc(stem) + '</div>';
+  }
+  out += '<div style="font-size:15px;font-weight:700;color:#1565C0;text-align:center;margin-top:10px">مَن راوي هذا الحديث؟</div>' +
+    '</div></div>';
+  opts.forEach(function(name, idx){
+    var isC = name === h.s;
+    var mine = answered && QZ.chosen === idx;
+    var cls = 'q-opt';
+    if(answered){ if(isC) cls += ' ok'; else if(mine) cls += ' no'; }
+    out += '<div class="' + cls + '" data-opt="' + idx + '">' +
+      '<div style="flex:1"><div style="font-size:16px;' + (answered && isC ? 'font-weight:700;' : '') + '">' + esc(name) + '</div>' +
+      (answered && (isC || mine) ? '<div style="font-size:11px;margin-top:2px;color:' + (isC ? 'var(--mem)' : 'var(--miss)') + '">' + (isC ? 'الإجابة الصحيحة' : 'إجابتك') + '</div>' : '') +
+      '</div>' +
+      (answered && isC ? '<span style="color:var(--mem)">' + icon('check', 18) + '</span>' : '') +
+      (answered && mine && !isC ? '<span style="color:var(--miss)">' + icon('close', 18) + '</span>' : '') +
+      '</div>';
+  });
+  if(answered){
+    out += '<div class="q-card" style="margin-top:10px"><div style="padding:12px">' +
+      '<div style="font-size:13px;font-weight:700;color:var(--mem)">' + esc(bookName(h.v)) + ' · الحديث ' + ar(h.n) + '</div>' +
+      '<div style="font-size:13px;color:var(--sub);margin-top:4px">الراوي: ' + esc(h.sf || h.s) + '</div>' +
+      '<div class="h-matn2" style="font-size:19px;line-height:2.15;margin-top:10px">' + esc(h.m || '') + '</div></div></div>';
+    out += '<button class="q-out" id="q-open" style="margin-top:8px">افتح في الكتاب · الحديث ' + ar(h.n) + '</button>';
+    out += '<button class="q-main" id="q-next" style="margin-top:6px">' + (QZ.i + 1 >= QZ.pool.length ? 'أظهر النتيجة' : 'التالي') + '</button>';
+  }
+  out += '</div>';
+  return out;
+}
+function quizAnswer(idx){
+  if(QZ.chosen >= 0 || QZ.done) return;
+  var h = QZ.pool[QZ.i];
+  var opts = qOptions(h);
+  QZ.chosen = idx;
+  QZ.ans++;
+  if(opts[idx] === h.s) QZ.cor++;
+  if(!S.rawi) S.rawi = {a:0, c:0, la:0, lc:0};
+  S.rawi.a = (S.rawi.a || 0) + 1;
+  if(opts[idx] === h.s) S.rawi.c = (S.rawi.c || 0) + 1;
+  S.rawi.la = QZ.ans; S.rawi.lc = QZ.cor;
+  save();
+  render();
+  var nx = el('q-next');
+  if(nx) nx.onclick = quizNext;
+  var op = el('q-open');
+  if(op) op.onclick = function(){ go('#/read/' + h.v + '/' + h.n); };
+}
+function quizNext(){
+  if(QZ.i + 1 >= QZ.pool.length){ QZ.done = true; }
+  else { QZ.i++; QZ.chosen = -1; }
+  render();
+  if(!QZ.done){
+    var nx = el('q-next'); if(nx) nx.onclick = quizNext;
+  } else {
+    var ag = el('q-again'); if(ag) ag.onclick = function(){ startQuiz(QZ.v, []); };
+    var bk = el('q-back'); if(bk) bk.onclick = function(){ go('#/rawi'); };
+  }
+}
+/* ---------- من الراوي: اختيار الأبواب ---------- */
+var RB = {v:0, sel:{}};
+function rawiBabsScreen(v){
+  if(RB.v !== v){ RB = {v:v, sel:{}}; }
+  var bk = bookName(v);
+  if(!QB[v]){
+    return '<div class="empty">بنجهّز الكتاب…</div>';
+  }
+  var secs = SECS[String(v)] || [];
+  var selCount = Object.keys(RB.sel).length;
+  var all = selCount === 0 || selCount === secs.length;
+  var picked = all ? (QB[v] || []).length : secs.reduce(function(a, sec, i){ return a + (RB.sel[i] ? sec.count : 0); }, 0);
+  var h = '<div class="v-head"><div class="t">' + esc(bk) + '</div>' +
+    '<div class="s">' + (all ? 'الكتاب كله · ' + ar(picked) + ' حديثًا' : ar(selCount) + ' بابًا · ' + ar(picked) + ' حديثًا') + '</div>' +
+    '<div class="sel" style="color:var(--sub)">اختر بابًا أو أكتر، أو سيبها على الكتاب كله.</div></div>';
+  h += '<div class="v-list" style="padding-bottom:90px">';
+  h += '<div class="v-row" data-sec="-1"><span class="v-dot">' + (all ? '<span class="ds" style="width:22px;height:22px;background:#1565C0;color:#fff;display:flex;align-items:center;justify-content:center">✓</span>' : '<i class="d18 unm"></i>') + '</span>' +
+    '<div style="flex:1"><div class="v-pn">الكتاب كله</div><div style="font-size:12px;color:var(--sub)">' + ar((QB[v]||[]).length) + ' حديثًا</div></div></div>';
+  secs.forEach(function(sec, i){
+    var on = all || !!RB.sel[i];
+    h += '<div class="v-row" data-sec="' + i + '"><span class="v-dot">' +
+      (on ? '<span class="ds" style="width:22px;height:22px;background:#1565C0;color:#fff;display:flex;align-items:center;justify-content:center">✓</span>' : '<i class="d18 unm"></i>') + '</span>' +
+      '<div style="flex:1"><div class="v-pn">' + esc(sec.b || sec.k || bk) + '</div>' +
+      '<div style="font-size:12px;color:var(--sub)">' + (sec.k && sec.k !== sec.b ? esc(sec.k) + ' · ' : '') + ar(sec.count) + ' حديثًا</div></div></div>';
+  });
+  h += '</div>';
+  h += '<div class="v-bar"><div class="top"><div class="per">' + ar(picked) + ' سؤالًا في النطاق</div></div>' +
+    '<div class="btns"><button class="mem" id="rb-start">ابدأ الاختبار</button></div></div>';
+  return h;
+}
+function wireRawiBabs(v){
+  var view = el('view');
+  Array.prototype.forEach.call(view.querySelectorAll('[data-sec]'), function(row){
+    row.onclick = function(){
+      var i = +row.getAttribute('data-sec');
+      if(i < 0){ RB.sel = {}; }
+      else {
+        if(RB.sel[i]) delete RB.sel[i]; else RB.sel[i] = 1;
+        var secs = SECS[String(v)] || [];
+        if(Object.keys(RB.sel).length === secs.length) RB.sel = {};
+      }
+      view.innerHTML = rawiBabsScreen(v);
+      wireRawiBabs(v);
+      wireCommon();
+    };
+  });
+  var st = el('rb-start');
+  if(st) st.onclick = function(){
+    var idxs = Object.keys(RB.sel).map(Number);
+    if(!QB[v]){ loadBook(v).then(function(){ startQuiz(v, idxs); }); return; }
+    startQuiz(v, idxs);
+  };
+}
+
+/* ---------- تقدير تاريخ الختم ---------- */
+var EST = {per:10, unit:0};
+function estimatorScreen(){
+  var t = today();
+  var sources2 = sources();
+  var totalRows = 0, doneRows = 0;
+  sources2.forEach(function(src){
+    var rows = rowsFor(src.kind, src.id, S.unit, S.perPage);
+    totalRows += rows.length;
+    rows.forEach(function(r){ if(r.rec) doneRows++; });
+  });
+  var left = Math.max(0, totalRows - doneRows);
+  var perDay = EST.per;
+  var days = perDay > 0 ? Math.ceil(left / perDay) : 0;
+  var finish = days ? t + days * DAY : t;
+  var pct = totalRows ? Math.round(doneRows * 100 / totalRows) : 0;
+  var unitWord = S.unit === 'page' ? 'صفحة' : 'حديث';
+  var h = '<div class="a-line" style="padding:12px"><div style="font-size:15px;font-weight:700;color:var(--text)">إيقاعك اليومي</div>' +
+    '<div style="display:flex;align-items:center;gap:10px;margin-top:10px">' +
+    '<button class="pbtn" id="est-minus">−</button>' +
+    '<div style="flex:1;text-align:center;font-size:20px;font-weight:700;color:var(--mem)">' + ar(perDay) + ' ' + unitWord + ' في اليوم</div>' +
+    '<button class="pbtn" id="est-plus">+</button></div></div>';
+  h += '<div class="a-line" style="padding:14px;text-align:center">' +
+    '<div style="font-size:13px;color:var(--sub)">الباقي</div>' +
+    '<div style="font-size:24px;font-weight:700;color:var(--text);margin:4px 0">' + ar(left) + ' ' + unitWord + '</div>' +
+    '<div style="font-size:13px;color:var(--sub)">من ' + ar(totalRows) + ' · خلّصت ' + ar(pct) + '٪</div>' +
+    '<div style="font-size:15px;font-weight:700;color:var(--mem);margin-top:12px">' +
+      (left === 0 ? 'خلّصت الكتب كلها' : 'بتوصل بإيقاعك ده في ' + fmtDate(finish)) + '</div>' +
+    (left ? '<div style="font-size:13px;color:var(--sub);margin-top:4px">يعني ' + ar(days) + ' يومًا</div>' : '') +
+    '</div>';
+  return h;
+}
+/* ---------- التوجيه ---------- */
+function render(){
+  var r = parseHash();
+  closeDrawer();
+  var view = el('view');
+  if(r.name === 'home'){
+    appbar('رفيق حفظ السُّنَّة');
+    view.innerHTML = homeScreen();
+  } else if(r.name === 'track'){
+    appbar('تسجيل ومتابعة الحفظ', {back:function(){ go('#/'); }});
+    view.innerHTML = trackScreen();
+  } else if(r.name === 'books'){
+    appbar('الكتب الثلاثة', {back:function(){ go('#/'); }});
+    view.innerHTML = booksScreen();
+  } else if(r.name === 'rec'){
+    appbar(bookName(r.p.b), {back:function(){ go('#/books'); }});
+    view.innerHTML = recordScreen('book', r.p.b);
+    wireRecord(r.p.b);
+  } else if(r.name === 'frec'){
+    appbar(sourceName('folder', r.p.b), {back:function(){ go('#/folders'); }});
+    view.innerHTML = recordScreen('folder', r.p.b);
+    wireRecord(r.p.b);
+  } else if(r.name === 'folders'){
+    appbar('مجلداتي', {back:function(){ go('#/'); }});
+    view.innerHTML = foldersScreen();
+    wireFolders();
+  } else if(r.name === 'read'){
+    appbar(bookName(r.p.b), {back:function(){ go('#/rec/' + r.p.b); }});
+    view.innerHTML = readScreen(r.p.b, r.p.n);
+    if(!QB[r.p.b]){
+      loadBook(r.p.b).then(function(){ render(); }).catch(function(){ toast('الكتاب مش محمّل'); });
+    } else wireRead(r.p.b, r.p.n);
+  } else if(r.name === 'schedule'){
+    appbar('جدول المراجعة', {back:function(){ go('#/'); }});
+    view.innerHTML = scheduleScreen();
+    Array.prototype.forEach.call(view.querySelectorAll('[data-tab]'), function(b){
+      b.onclick = function(){ SCH.tab = +b.getAttribute('data-tab'); render(); };
+    });
+  } else if(r.name === 'rawi'){
+    appbar('من الراوي', {back:function(){ go('#/'); }});
+    view.innerHTML = rawiScreen();
+    Array.prototype.forEach.call(view.querySelectorAll('[data-quiz]'), function(b){
+      b.onclick = function(){ go('#/rawibabs/' + b.getAttribute('data-quiz')); };
+    });
+  } else if(r.name === 'quiz'){
+    appbar(QZ ? ('من الراوي · ' + QZ.label) : 'من الراوي', {back:function(){ QZ = null; go('#/rawi'); }});
+    view.innerHTML = quizScreen();
+    Array.prototype.forEach.call(view.querySelectorAll('[data-opt]'), function(b){
+      b.onclick = function(){ quizAnswer(+b.getAttribute('data-opt')); };
+    });
+    if(QZ && QZ.done){
+      var ag0 = el('q-again');
+      if(ag0) ag0.onclick = function(){ startQuiz(QZ.v, []); };
+      var bk0 = el('q-back');
+      if(bk0) bk0.onclick = function(){ QZ = null; go('#/rawi'); };
+    }
+  } else if(r.name === 'readpick'){
+    appbar('القراءة والحفظ', {back:function(){ go('#/'); }});
+    view.innerHTML = readPickScreen();
+    Array.prototype.forEach.call(view.querySelectorAll('[data-read]'), function(b){
+      b.onclick = function(){ go('#/read/' + b.getAttribute('data-read') + '/1'); };
+    });
+  } else if(r.name === 'rawibabs'){
+    appbar('من الراوي · ' + bookName(r.p.b), {back:function(){ go('#/rawi'); }});
+    view.innerHTML = rawiBabsScreen(r.p.b);
+    if(!QB[r.p.b]) loadBook(r.p.b).then(function(){ render(); });
+    else wireRawiBabs(r.p.b);
+  } else if(r.name === 'estimator'){
+    appbar('تقدير تاريخ الختم', {back:function(){ go('#/'); }});
+    view.innerHTML = estimatorScreen();
+    var em = el('est-minus'), ep = el('est-plus');
+    if(em) em.onclick = function(){ EST.per = Math.max(1, EST.per - 1); render(); };
+    if(ep) ep.onclick = function(){ EST.per = Math.min(100, EST.per + 1); render(); };
+  } else if(r.name === 'share'){
+    appbar('مشاركة التطبيق', {back:function(){ go('#/'); }});
+    shareApp();
+    view.innerHTML = '<div class="empty" style="margin:16px">اختار طريقة المشاركة من نافذة المشاركة.</div>';
+  } else if(r.name === 'list'){
+    var mode = +r.p.b || 0;
+    var titles = ['المحفوظ', 'يحتاج مراجعة', 'غير المحفوظ'];
+    appbar(titles[mode], {back:function(){ go('#/'); }});
+    view.innerHTML = listScreen(mode);
+    Array.prototype.forEach.call(view.querySelectorAll('[data-open]'), function(b){
+      b.onclick = function(){ var p = b.getAttribute('data-open').split(':'); go('#/read/' + p[0] + '/' + p[1]); };
+    });
+  } else if(r.name === 'settings'){
+    appbar('إعدادات', {back:function(){ go('#/'); }, icon:'settings', iconTint:'#6D4C41'});
+    view.innerHTML = settingsScreen();
+    wireSettings();
+  } else {
+    appbar('رفيق حفظ السُّنَّة');
+    view.innerHTML = '<div class="empty">الصفحة دي في المرحلة الجاية.</div>';
+  }
+  wireCommon();
+  view.scrollTop = 0;
+}
+
+/* ---------- الأحداث ---------- */
+
+
 function wireSettings(){
   var view = el('view');
   function on(act, fn){ Array.prototype.forEach.call(view.querySelectorAll('[data-act="' + act + '"]'), function(b){ b.onclick = fn; }); }
@@ -1382,15 +1274,16 @@ function wireSettings(){
       return;
     }
     sv('reminderOn', on2);
+    scheduleReminder();
   });
   on('hour', function(){
     var hours = [];
     for(var i = 0; i < 24; i++) hours.push([String(i), hourLabel(i)]);
-    chooseDialog('وقت التنبيه', hours, String(gv('hour',8)), function(v){ sv('hour', +v); });
+    chooseDialog('وقت التنبيه', hours, String(gv('hour',8)), function(v){ sv('hour', +v); scheduleReminder(); });
   });
   on('battery', function(){
     openDlg('<div class="dlg-t">تحسين البطارية</div><div class="dlg-sub">ده إعداد بتاع أندرويد. على الآيفون التنبيهات بتوصل من النظام من غير استثناء، فالصف ده مالوش معنى في المتصفح.</div>' +
-      '<div class="dlg-a"><button class="btn ghost" data-close>تمام</button></div>');
+      '<div class="dlg-a"><button class="btn ghost" data-close>إغلاق</button></div>');
   });
   on('theme', function(){
     chooseDialog('الوضع', [['day','نهاري'],['night','ليلي'],['system','حسب النظام']], (window.T ? window.T.current().mode : 'day'), function(v){
@@ -1494,126 +1387,6 @@ function filesDialog(){
   };
 }
 
-
-/* ---------- القراءة والحفظ ---------- */
-function readPickScreen(){
-  var h = '<div class="a-cards" style="padding-top:6px">';
-  BOOKS.forEach(function(bk){
-    var last = S.last[String(bk.v)] || 0;
-    h += '<button class="a-big" data-read="' + bk.v + '">' +
-      '<div class="ic" style="background:var(--mem12);color:var(--mem)">' + icon('book', 22) + '</div>' +
-      '<div class="tx"><div class="tt" style="color:var(--mem)">' + esc(bk.name) + '</div>' +
-      '<div class="ss">' + ar(bk.n) + ' حديثًا' + (last ? ' · آخر موضع: الحديث ' + ar(last) : '') + '</div></div>' +
-      '<div class="ar">‹</div></button>';
-  });
-  h += '</div>';
-  return h;
-}
-function shareApp(){
-  var txt = 'رفيق حفظ السُّنَّة — تطبيق لمتابعة حفظك ومراجعتك للحديث، ومعه ثلاثة كتب مشكولة: الأربعون النووية، ورياض الصالحين، وعمدة الأحكام.\n' +
-    'للتحميل: https://rafiq-sunnah-apk.hazem-elkashef.workers.dev/rafiq.apk';
-  if(navigator.share){ navigator.share({text:txt}).catch(function(){}); return; }
-  if(navigator.clipboard){ navigator.clipboard.writeText(txt).then(function(){ toast('اتنسخ النص'); }); return; }
-  toast('المشاركة مش متاحة هنا');
-}
-
-/* ---------- التوجيه ---------- */
-function render(){
-  var r = parseHash();
-  closeDrawer();
-  var view = el('view');
-  if(r.name === 'home'){
-    appbar('رفيق حفظ السُّنَّة');
-    view.innerHTML = homeScreen();
-  } else if(r.name === 'track'){
-    appbar('تسجيل ومتابعة الحفظ', {back:function(){ go('#/'); }});
-    view.innerHTML = trackScreen();
-  } else if(r.name === 'books'){
-    appbar('الكتب الثلاثة', {back:function(){ go('#/'); }});
-    view.innerHTML = booksScreen();
-  } else if(r.name === 'rec'){
-    appbar(bookName(r.p.b), {back:function(){ go('#/books'); }});
-    view.innerHTML = recordScreen('book', r.p.b);
-    wireRecord(r.p.b);
-  } else if(r.name === 'frec'){
-    appbar(sourceName('folder', r.p.b), {back:function(){ go('#/folders'); }});
-    view.innerHTML = recordScreen('folder', r.p.b);
-    wireRecord(r.p.b);
-  } else if(r.name === 'folders'){
-    appbar('مجلداتي', {back:function(){ go('#/'); }});
-    view.innerHTML = foldersScreen();
-    wireFolders();
-  } else if(r.name === 'read'){
-    appbar(bookName(r.p.b), {back:function(){ go('#/rec/' + r.p.b); }});
-    view.innerHTML = readScreen(r.p.b, r.p.n);
-    if(!QB[r.p.b]){
-      loadBook(r.p.b).then(function(){ render(); }).catch(function(){ toast('الكتاب مش محمّل'); });
-    } else wireRead(r.p.b, r.p.n);
-  } else if(r.name === 'schedule'){
-    appbar('جدول المراجعة', {back:function(){ go('#/'); }});
-    view.innerHTML = scheduleScreen();
-    Array.prototype.forEach.call(view.querySelectorAll('[data-tab]'), function(b){
-      b.onclick = function(){ SCH.tab = +b.getAttribute('data-tab'); render(); };
-    });
-  } else if(r.name === 'rawi'){
-    appbar('من الراوي', {back:function(){ go('#/'); }});
-    view.innerHTML = rawiScreen();
-    Array.prototype.forEach.call(view.querySelectorAll('[data-quiz]'), function(b){
-      b.onclick = function(){
-        var v = +b.getAttribute('data-quiz');
-        if(!QB[v]){ loadBook(v).then(function(){ startQuiz(v, -1); }).catch(function(){ toast('الكتاب مش محمّل'); }); return; }
-        startQuiz(v, -1);
-      };
-    });
-  } else if(r.name === 'quiz'){
-    appbar(QZ ? ('من الراوي · ' + QZ.label) : 'من الراوي', {back:function(){ QZ = null; go('#/rawi'); }});
-    view.innerHTML = quizScreen();
-    Array.prototype.forEach.call(view.querySelectorAll('[data-opt]'), function(b){
-      b.onclick = function(){ quizAnswer(+b.getAttribute('data-opt')); };
-    });
-    var nx = el('qz-next');
-    if(nx) nx.onclick = function(){
-      if(QZ.i + 1 >= QZ.pool.length){ QZ.done = true; }
-      else { QZ.i++; QZ.chosen = -1; QZ.opts = null; }
-      S.rawi.la = QZ.answered; S.rawi.lc = QZ.correct; save();
-      render();
-    };
-    var ag = el('qz-again');
-    if(ag) ag.onclick = function(){ startQuiz(QZ.v, -1); };
-    var bk = el('qz-back');
-    if(bk) bk.onclick = function(){ QZ = null; go('#/rawi'); };
-  } else if(r.name === 'readpick'){
-    appbar('القراءة والحفظ', {back:function(){ go('#/'); }});
-    view.innerHTML = readPickScreen();
-    Array.prototype.forEach.call(view.querySelectorAll('[data-read]'), function(b){
-      b.onclick = function(){ go('#/read/' + b.getAttribute('data-read') + '/1'); };
-    });
-  } else if(r.name === 'estimator'){
-    appbar('تقدير تاريخ الختم', {back:function(){ go('#/'); }});
-    view.innerHTML = '<div class="empty" style="margin:16px">تقدير تاريخ الختم جاي في المرحلة الجاية.</div>';
-  } else if(r.name === 'share'){
-    appbar('مشاركة التطبيق', {back:function(){ go('#/'); }});
-    shareApp();
-    view.innerHTML = '<div class="empty" style="margin:16px">اختار طريقة المشاركة من نافذة المشاركة.</div>';
-  } else if(r.name === 'list'){
-    var mode = +r.p.b || 0;
-    var titles = ['المحفوظ', 'يحتاج مراجعة', 'غير المحفوظ'];
-    appbar(titles[mode], {back:function(){ go('#/'); }});
-    view.innerHTML = listScreen(mode);
-    Array.prototype.forEach.call(view.querySelectorAll('[data-open]'), function(b){
-      b.onclick = function(){ var p = b.getAttribute('data-open').split(':'); go('#/read/' + p[0] + '/' + p[1]); };
-    });
-  } else if(r.name === 'settings'){
-    appbar('إعدادات', {back:function(){ go('#/'); }, icon:'settings', iconTint:'#6D4C41'});
-    view.innerHTML = settingsScreen();
-    wireSettings();
-  } else {
-    appbar('رفيق حفظ السُّنَّة');
-    view.innerHTML = '<div class="empty">الصفحة دي في المرحلة الجاية.</div>';
-  }
-  wireCommon();
-  view.scrollTop = 0;
-}
 
 /* ---------- الأحداث ---------- */
 function wireCommon(){
@@ -1812,6 +1585,7 @@ function boot(){
   window.addEventListener('hashchange', render);
   if(!location.hash) location.hash = '#/';
   render();
+  scheduleReminder();
 }
 
 window.R = {
