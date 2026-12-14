@@ -11,6 +11,10 @@ var ARD = ['٠','١','٢','٣','٤','٥','٦','٧','٨','٩'];
 var MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
 var WD = ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
 
+function arN(x){
+  var v = String(Math.round(x)).replace(/\B(?=(\d{3})+(?!\d))/g, '٬');
+  return ar(v);
+}
 function ar(x){ return String(x).replace(/[0-9]/g, function(d){ return ARD[+d]; }); }
 function dayStart(ms){ var d = new Date(ms); d.setHours(0,0,0,0); return d.getTime(); }
 function today(){ return dayStart(Date.now()); }
@@ -298,7 +302,7 @@ function donutHTML(g, r, n, total){
 function homeScreen(){
   var st = homeStats();
   var t = today();
-  var unitWord = S.unit === 'page' ? 'صفحة' : 'حديث';
+  var unitWord = S.unit === 'page' ? 'صفحة' : 'حديثًا';
   var h = '';
   if(S.userName){
     h += '<div style="font-size:17px;font-weight:700;color:#1B5E20;padding:4px 16px 2px">السلام عليكم، ' + esc(S.userName) + '</div>';
@@ -962,12 +966,11 @@ function qOptions(h){
   (h.d || []).forEach(function(d){ if(d && d.trim() && list.indexOf(d) < 0) list.push(d); });
   return seedShuffle(list, h.v * 100003 + (h.p || 0) * 1009 + h.n);
 }
-function startQuiz(v, sections){
-  var pool = (QB[v] || []).filter(function(h){ return !h.x && h.s && h.h; });
-  if(sections && sections.length){
-    var secs = SECS[String(v)] || [];
+function startQuiz(v, groups){
+  var pool = quizPoolOf(v);
+  if(groups && groups.length){
     pool = pool.filter(function(h){
-      return sections.some(function(i){ var sec = secs[i]; return sec && h.k === sec.k && h.b === sec.b; });
+      return groups.some(function(g){ return g && g.test && g.test(h); });
     });
   }
   if(!pool.length){ toast('مفيش أسئلة في النطاق ده'); return; }
@@ -1063,44 +1066,90 @@ function quizNext(){
 }
 /* ---------- من الراوي: اختيار الأبواب ---------- */
 var RB = {v:0, sel:{}};
+function quizPoolOf(v){
+  return (QB[v] || []).filter(function(h){ return !h.x && h.s && h.h; });
+}
+function babsOf(v){
+  var pool = quizPoolOf(v);
+  var secs = SECS[String(v)] || [];
+  var real = secs.filter(function(sc){ return (sc.b || '').trim() !== ''; });
+  var groups = [];
+  if(real.length > 1){
+    secs.forEach(function(sc){
+      if((sc.b || '').trim() === '' && secs.length > 1) return;
+      var cnt = pool.filter(function(h){ return h.k === sc.k && h.b === sc.b; }).length;
+      if(!cnt) return;
+      groups.push({
+        label: (sc.k && sc.b) ? (sc.k + ' · ' + sc.b) : (sc.b || sc.k || bookName(v)),
+        sub: ar(cnt) + ' حديثًا',
+        count: cnt,
+        test: (function(k, bb){ return function(h){ return h.k === k && h.b === bb; }; })(sc.k, sc.b)
+      });
+    });
+  }
+  if(!groups.length){
+    // كتاب مش متقسم أبواب: مجموعات كل عشرة أحاديث زي التطبيق
+    var sorted = pool.slice().sort(function(x, y){ return x.n - y.n; });
+    for(var i = 0; i < sorted.length; i += 10){
+      var chunk = sorted.slice(i, i + 10);
+      var from = chunk[0].n, to = chunk[chunk.length - 1].n;
+      groups.push({
+        label: from === to ? ('الحديث ' + ar(from)) : ('الحديث ' + ar(from) + '–' + ar(to)),
+        sub: ar(chunk.length) + ' حديثًا',
+        count: chunk.length,
+        test: (function(f, tt){ return function(h){ return h.n >= f && h.n <= tt; }; })(from, to)
+      });
+    }
+  }
+  return {pool:pool, groups:groups};
+}
 function rawiBabsScreen(v){
   if(RB.v !== v){ RB = {v:v, sel:{}}; }
+  if(!QB[v]) return '<div class="empty">بنجهّز الكتاب…</div>';
   var bk = bookName(v);
-  if(!QB[v]){
-    return '<div class="empty">بنجهّز الكتاب…</div>';
-  }
-  var secs = SECS[String(v)] || [];
-  var selCount = Object.keys(RB.sel).length;
-  var all = selCount === 0 || selCount === secs.length;
-  var picked = all ? (QB[v] || []).length : secs.reduce(function(a, sec, i){ return a + (RB.sel[i] ? sec.count : 0); }, 0);
-  var h = '<div class="v-head"><div class="t">' + esc(bk) + '</div>' +
-    '<div class="s">' + (all ? 'الكتاب كله · ' + ar(picked) + ' حديثًا' : ar(selCount) + ' بابًا · ' + ar(picked) + ' حديثًا') + '</div>' +
-    '<div class="sel" style="color:var(--sub)">اختر بابًا أو أكتر، أو سيبها على الكتاب كله.</div></div>';
-  h += '<div class="v-list" style="padding-bottom:90px">';
-  h += '<div class="v-row" data-sec="-1"><span class="v-dot">' + (all ? '<span class="ds" style="width:22px;height:22px;background:#1565C0;color:#fff;display:flex;align-items:center;justify-content:center">✓</span>' : '<i class="d18 unm"></i>') + '</span>' +
-    '<div style="flex:1"><div class="v-pn">الكتاب كله</div><div style="font-size:12px;color:var(--sub)">' + ar((QB[v]||[]).length) + ' حديثًا</div></div></div>';
-  secs.forEach(function(sec, i){
-    var on = all || !!RB.sel[i];
-    h += '<div class="v-row" data-sec="' + i + '"><span class="v-dot">' +
-      (on ? '<span class="ds" style="width:22px;height:22px;background:#1565C0;color:#fff;display:flex;align-items:center;justify-content:center">✓</span>' : '<i class="d18 unm"></i>') + '</span>' +
-      '<div style="flex:1"><div class="v-pn">' + esc(sec.b || sec.k || bk) + '</div>' +
-      '<div style="font-size:12px;color:var(--sub)">' + (sec.k && sec.k !== sec.b ? esc(sec.k) + ' · ' : '') + ar(sec.count) + ' حديثًا</div></div></div>';
+  var d = babsOf(v);
+  var pool = d.pool, groups = d.groups;
+  var selN = Object.keys(RB.sel).length;
+  var whole = selN === 0 || selN === groups.length;
+  var picked = whole ? pool : pool.filter(function(h){
+    return Object.keys(RB.sel).some(function(i){ return groups[+i] && groups[+i].test(h); });
+  });
+  var h = '<div style="display:flex;flex-direction:column;min-height:calc(100vh - 62px)">';
+  h += '<div class="v-head" style="padding:12px;background:var(--card);box-shadow:var(--sh1)">' +
+    '<div style="font-size:13px;color:var(--sub)">' + ar(pool.length) + ' سؤالًا في الكتاب · ' + ar(groups.length) + ' مجموعات</div>' +
+    '<div style="font-size:12px;color:var(--sub);margin-top:4px">اختر بابًا أو أكتر، أو اختبر الكتاب كله.</div></div>';
+  h += '<div class="v-list" style="flex:1;padding-bottom:12px">';
+  h += '<div class="v-row" data-sec="-1">' + chkBox(whole) +
+    '<div style="flex:1"><div class="v-pn">الكتاب كله</div><div style="font-size:12px;color:var(--sub)">' + ar(pool.length) + ' حديثًا</div></div></div>';
+  groups.forEach(function(g, i){
+    var on = whole || !!RB.sel[i];
+    h += '<div class="v-row" data-sec="' + i + '">' + chkBox(on) +
+      '<div style="flex:1"><div class="v-pn">' + esc(g.label) + '</div>' +
+      '<div style="font-size:12px;color:var(--sub)">' + g.sub + '</div></div></div>';
   });
   h += '</div>';
-  h += '<div class="v-bar"><div class="top"><div class="per">' + ar(picked) + ' سؤالًا في النطاق</div></div>' +
+  var barText = whole ? ('الكتاب كله · ' + ar(picked.length) + ' حديثًا')
+    : (ar(selN) + (selN === 1 ? ' باب · ' : ' أبواب · ') + ar(picked.length) + ' حديثًا');
+  h += '<div class="v-bar" style="margin-top:auto"><div class="top"><div class="per">' + barText + '</div></div>' +
     '<div class="btns"><button class="mem" id="rb-start">ابدأ الاختبار</button></div></div>';
+  h += '</div>';
   return h;
+}
+function chkBox(on){
+  return '<span class="v-dot">' + (on
+    ? '<span class="cbx on">' + icon('check', 14) + '</span>'
+    : '<span class="cbx"></span>') + '</span>';
 }
 function wireRawiBabs(v){
   var view = el('view');
   Array.prototype.forEach.call(view.querySelectorAll('[data-sec]'), function(row){
     row.onclick = function(){
       var i = +row.getAttribute('data-sec');
+      var gs = babsOf(v).groups;
       if(i < 0){ RB.sel = {}; }
       else {
         if(RB.sel[i]) delete RB.sel[i]; else RB.sel[i] = 1;
-        var secs = SECS[String(v)] || [];
-        if(Object.keys(RB.sel).length === secs.length) RB.sel = {};
+        if(Object.keys(RB.sel).length === gs.length) RB.sel = {};
       }
       view.innerHTML = rawiBabsScreen(v);
       wireRawiBabs(v);
@@ -1109,9 +1158,10 @@ function wireRawiBabs(v){
   });
   var st = el('rb-start');
   if(st) st.onclick = function(){
-    var idxs = Object.keys(RB.sel).map(Number);
-    if(!QB[v]){ loadBook(v).then(function(){ startQuiz(v, idxs); }); return; }
-    startQuiz(v, idxs);
+    var gs = babsOf(v).groups;
+    var chosen = Object.keys(RB.sel).map(Number).map(function(i){ return gs[i]; }).filter(Boolean);
+    if(!QB[v]){ loadBook(v).then(function(){ startQuiz(v, chosen); }); return; }
+    startQuiz(v, chosen);
   };
 }
 
@@ -1119,31 +1169,31 @@ function wireRawiBabs(v){
 var EST = {per:10, unit:0};
 function estimatorScreen(){
   var t = today();
-  var sources2 = sources();
   var totalRows = 0, doneRows = 0;
-  sources2.forEach(function(src){
-    var rows = rowsFor(src.kind, src.id, S.unit, S.perPage);
+  BOOKS.forEach(function(bk){
+    var rows = rowsOf(bk.v, S.unit, S.perPage);
     totalRows += rows.length;
     rows.forEach(function(r){ if(r.rec) doneRows++; });
   });
   var left = Math.max(0, totalRows - doneRows);
-  var perDay = EST.per;
-  var days = perDay > 0 ? Math.ceil(left / perDay) : 0;
-  var finish = days ? t + days * DAY : t;
+  var perDay = Math.max(1, EST.per);
+  var days = Math.ceil(left / perDay);
+  var finish = t + days * DAY;
   var pct = totalRows ? Math.round(doneRows * 100 / totalRows) : 0;
-  var unitWord = S.unit === 'page' ? 'صفحة' : 'حديث';
+  var unitWord = S.unit === 'page' ? 'صفحة' : 'حديثًا';
   var h = '<div class="a-line" style="padding:12px"><div style="font-size:15px;font-weight:700;color:var(--text)">إيقاعك اليومي</div>' +
     '<div style="display:flex;align-items:center;gap:10px;margin-top:10px">' +
     '<button class="pbtn" id="est-minus">−</button>' +
-    '<div style="flex:1;text-align:center;font-size:20px;font-weight:700;color:var(--mem)">' + ar(perDay) + ' ' + unitWord + ' في اليوم</div>' +
+    '<div style="flex:1;text-align:center;font-size:20px;font-weight:700;color:var(--mem)">' + arN(perDay) + ' ' + unitWord + ' يوميًا</div>' +
     '<button class="pbtn" id="est-plus">+</button></div></div>';
   h += '<div class="a-line" style="padding:14px;text-align:center">' +
     '<div style="font-size:13px;color:var(--sub)">الباقي</div>' +
-    '<div style="font-size:24px;font-weight:700;color:var(--text);margin:4px 0">' + ar(left) + ' ' + unitWord + '</div>' +
-    '<div style="font-size:13px;color:var(--sub)">من ' + ar(totalRows) + ' · خلّصت ' + ar(pct) + '٪</div>' +
-    '<div style="font-size:15px;font-weight:700;color:var(--mem);margin-top:12px">' +
-      (left === 0 ? 'خلّصت الكتب كلها' : 'بتوصل بإيقاعك ده في ' + fmtDate(finish)) + '</div>' +
-    (left ? '<div style="font-size:13px;color:var(--sub);margin-top:4px">يعني ' + ar(days) + ' يومًا</div>' : '') +
+    '<div style="font-size:24px;font-weight:700;color:var(--text);margin:4px 0">' + arN(left) + ' ' + unitWord + '</div>' +
+    '<div style="font-size:13px;color:var(--sub)">من ' + arN(totalRows) + ' · خلّصت ' + arN(doneRows) + ' (' + arN(pct) + '٪)</div>' +
+    (left === 0
+      ? '<div style="font-size:15px;font-weight:700;color:var(--mem);margin-top:12px">خلّصت الكتب كلها</div>'
+      : '<div style="font-size:15px;font-weight:700;color:var(--mem);margin-top:12px">بتوصل بإيقاعك ده في ' + fmtDate(finish) + '</div>' +
+        '<div style="font-size:13px;color:var(--sub);margin-top:4px">يعني ' + arN(days) + ' يومًا على ' + arN(perDay) + ' في اليوم</div>') +
     '</div>';
   return h;
 }
@@ -1348,7 +1398,10 @@ function wireSettings(){
 function chooseDialog(title, pairs, current, cb){
   openDlg('<div class="dlg-t">' + esc(title) + '</div>' +
     pairs.map(function(pr){
-      return '<div class="sd-r" data-choice="' + pr[0] + '"><div class="n">' + esc(pr[1]) + (String(pr[0]) === String(current) ? ' ✓' : '') + '</div></div>';
+      var on = String(pr[0]) === String(current);
+      return '<div class="sd-r' + (on ? ' on' : '') + '" data-choice="' + pr[0] + '">' +
+        '<div class="n" style="' + (on ? 'color:var(--mem);font-weight:700' : '') + '">' + esc(pr[1]) + '</div>' +
+        (on ? '<span style="color:var(--mem);display:flex">' + icon('check', 18) + '</span>' : '') + '</div>';
     }).join('') + '<div class="dlg-a"><button class="btn ghost" data-close>إغلاق</button></div>');
   Array.prototype.forEach.call(el('dlg').querySelectorAll('[data-choice]'), function(b){
     b.onclick = function(){ closeDlg(); cb(b.getAttribute('data-choice')); };
@@ -1508,9 +1561,12 @@ function wireRead(v, n){
 function intervalDialog(cb){
   var opts = [1, 2, 3, 5, 7, 10, 14, 21, 30, 45, 60, 90, 0];
   openDlg('<div class="dlg-t">مدة المراجعة</div><div class="dlg-sub">بعد التسجيل، المراجعة القادمة بعد كام يوم؟</div>' +
-    '<div class="sd-res" style="max-height:300px">' + opts.map(function(d){
-      return '<div class="sd-r" data-d="' + d + '"><div class="n">' + ivLabel(d) + '</div></div>';
-    }).join('') + '</div><div class="dlg-a"><button class="btn ghost" data-close>إلغاء</button></div>');
+    '<div class="sd-res" style="max-height:320px">' + opts.map(function(d){
+      var on = d === S.interval;
+      return '<div class="sd-r' + (on ? ' on' : '') + '" data-d="' + d + '">' +
+        '<div class="n" style="' + (on ? 'color:var(--mem);font-weight:700' : '') + '">' + ivLabel(d) + '</div>' +
+        (on ? '<span style="color:var(--mem);display:flex">' + icon('check', 18) + '</span>' : '') + '</div>';
+    }).join('') + '</div><div class="dlg-a"><button class="btn ghost" data-close>إغلاق</button></div>');
   Array.prototype.forEach.call(el('dlg').querySelectorAll('[data-d]'), function(b){
     b.onclick = function(){ closeDlg(); cb(+b.getAttribute('data-d')); };
   });
