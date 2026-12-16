@@ -244,7 +244,28 @@ function icon(name, size, cls){
 
 /* ---------- الهيكل ---------- */
 var ROUTE = {name:'home', p:{}};
-function go(hash){ if(location.hash === hash) render(); else location.hash = hash; }
+/* ---------- الرجوع: يرجع للمكان اللي جاء منه فعلاً ---------- */
+var NAV = {depth: 0, internal: false, cur: ''};
+function navInit(){
+  NAV.cur = location.hash || '#/';
+}
+function goBack(fallback){
+  if(NAV.depth > 0){ history.back(); return; }
+  go(fallback || '#/');
+}
+function go(hash){
+  if(location.hash === hash){ render(); return; }
+  NAV.internal = true;
+  location.hash = hash;
+}
+function navTrack(){
+  var cur = location.hash || '#/';
+  if(cur === NAV.cur) return;
+  if(NAV.internal){ NAV.internal = false; NAV.depth++; }
+  else { NAV.depth = Math.max(0, NAV.depth - 1); }
+  NAV.cur = cur;
+}
+
 function parseHash(){
   var h = (location.hash || '#/').replace(/^#/, '');
   var parts = h.split('/').filter(function(x){ return x !== ''; });
@@ -1565,6 +1586,7 @@ function estimatorScreen(){
 }
 /* ---------- التوجيه ---------- */
 function render(){
+  navTrack();
   var r = parseHash();
   closeDrawer();
   var view = el('view');
@@ -1572,51 +1594,51 @@ function render(){
     appbar('رفيق حفظ السُّنَّة');
     view.innerHTML = homeScreen();
   } else if(r.name === 'track'){
-    appbar('تسجيل ومتابعة الحفظ', {back:function(){ go('#/'); }});
+    appbar('تسجيل ومتابعة الحفظ', {back:function(){ goBack('#/'); }});
     view.innerHTML = trackScreen();
   } else if(r.name === 'books'){
-    appbar('القراءة والحفظ', {back:function(){ go('#/'); }, icon:'book'});
+    appbar('القراءة والحفظ', {back:function(){ goBack('#/'); }, icon:'book'});
     view.innerHTML = booksScreen();
     wireFilter();
   } else if(r.name === 'rec'){
-    appbar(bookName(r.p.b), {back:function(){ go('#/books'); }});
+    appbar(bookName(r.p.b), {back:function(){ goBack('#/books'); }});
     view.innerHTML = recordScreen('book', r.p.b);
     wireRecord(r.p.b);
   } else if(r.name === 'frec'){
-    appbar(sourceName('folder', r.p.b), {back:function(){ go('#/folders'); }});
+    appbar(sourceName('folder', r.p.b), {back:function(){ goBack('#/folders'); }});
     view.innerHTML = recordScreen('folder', r.p.b);
     wireRecord(r.p.b);
   } else if(r.name === 'folders'){
-    appbar('مجلداتي', {back:function(){ go('#/'); }});
+    appbar('مجلداتي', {back:function(){ goBack('#/'); }});
     view.innerHTML = foldersScreen();
     wireFolders();
   } else if(r.name === 'fread'){
     var fid = r.p.s1;
-    appbar(sourceName('folder', fid), {back:function(){ go('#/folders'); }});
+    appbar(sourceName('folder', fid), {back:function(){ goBack('#/folders'); }});
     view.innerHTML = folderReader(fid, r.p.n);
     var fp2 = el('fr-next'), fv2 = el('fr-prev');
     if(fp2) fp2.onclick = function(){ go('#/fread/' + fid + '/' + (r.p.n + 1)); };
     if(fv2) fv2.onclick = function(){ go('#/fread/' + fid + '/' + (r.p.n - 1)); };
   } else if(r.name === 'read'){
-    appbar(bookName(r.p.b), {back:function(){ go('#/rec/' + r.p.b); }});
+    appbar(bookName(r.p.b), {back:function(){ goBack('#/books'); }});
     view.innerHTML = readScreen(r.p.b, r.p.n);
     if(!QB[r.p.b]){
       loadBook(r.p.b).then(function(){ render(); }).catch(function(){ toast('الكتاب مش محمّل'); });
     } else wireRead(r.p.b, r.p.n);
   } else if(r.name === 'schedule'){
-    appbar('جدول المراجعة', {back:function(){ go('#/'); }});
+    appbar('جدول المراجعة', {back:function(){ goBack('#/'); }});
     view.innerHTML = scheduleScreen();
     Array.prototype.forEach.call(view.querySelectorAll('[data-tab]'), function(b){
       b.onclick = function(){ SCH.tab = +b.getAttribute('data-tab'); render(); };
     });
   } else if(r.name === 'rawi'){
-    appbar('من الراوي', {back:function(){ go('#/'); }});
+    appbar('من الراوي', {back:function(){ goBack('#/'); }});
     view.innerHTML = rawiScreen();
     Array.prototype.forEach.call(view.querySelectorAll('[data-quiz]'), function(b){
       b.onclick = function(){ go('#/rawibabs/' + b.getAttribute('data-quiz')); };
     });
   } else if(r.name === 'quiz'){
-    appbar(QZ ? ('من الراوي · ' + QZ.label) : 'من الراوي', {back:function(){ QZ = null; go('#/rawi'); }});
+    appbar(QZ ? ('من الراوي · ' + QZ.label) : 'من الراوي', {back:function(){ QZ = null; goBack('#/rawi'); }});
     view.innerHTML = quizScreen();
     Array.prototype.forEach.call(view.querySelectorAll('[data-opt]'), function(b){
       b.onclick = function(){ quizAnswer(+b.getAttribute('data-opt')); };
@@ -1628,36 +1650,36 @@ function render(){
       if(bk0) bk0.onclick = function(){ QZ = null; go('#/rawi'); };
     }
   } else if(r.name === 'readpick'){
-    appbar('القراءة والحفظ', {back:function(){ go('#/'); }});
+    appbar('القراءة والحفظ', {back:function(){ goBack('#/'); }});
     view.innerHTML = readPickScreen();
     Array.prototype.forEach.call(view.querySelectorAll('[data-read]'), function(b){
       b.onclick = function(){ go('#/read/' + b.getAttribute('data-read') + '/1'); };
     });
   } else if(r.name === 'rawibabs'){
-    appbar('من الراوي · ' + bookName(r.p.b), {back:function(){ go('#/rawi'); }});
+    appbar('من الراوي · ' + bookName(r.p.b), {back:function(){ goBack('#/rawi'); }});
     view.innerHTML = rawiBabsScreen(r.p.b);
     if(!QB[r.p.b]) loadBook(r.p.b).then(function(){ render(); });
     else wireRawiBabs(r.p.b);
   } else if(r.name === 'estimator'){
-    appbar('تقدير تاريخ الختم', {back:function(){ go('#/'); }});
+    appbar('تقدير تاريخ الختم', {back:function(){ goBack('#/'); }});
     view.innerHTML = estimatorScreen();
     var em = el('est-minus'), ep = el('est-plus');
     if(em) em.onclick = function(){ EST.per = Math.max(1, EST.per - 1); render(); };
     if(ep) ep.onclick = function(){ EST.per = Math.min(100, EST.per + 1); render(); };
   } else if(r.name === 'share'){
-    appbar('مشاركة التطبيق', {back:function(){ go('#/'); }});
+    appbar('مشاركة التطبيق', {back:function(){ goBack('#/'); }});
     shareApp();
     view.innerHTML = '<div class="empty" style="margin:16px">اختار طريقة المشاركة من نافذة المشاركة.</div>';
   } else if(r.name === 'list'){
     var mode = +r.p.b || 0;
     var titles = ['المحفوظ', 'يحتاج مراجعة', 'غير المحفوظ'];
-    appbar(titles[mode], {back:function(){ go('#/'); }});
+    appbar(titles[mode], {back:function(){ goBack('#/'); }});
     view.innerHTML = listScreen(mode);
     Array.prototype.forEach.call(view.querySelectorAll('[data-open]'), function(b){
       b.onclick = function(){ var p = b.getAttribute('data-open').split(':'); go('#/read/' + p[0] + '/' + p[1]); };
     });
   } else if(r.name === 'settings'){
-    appbar('إعدادات', {back:function(){ go('#/'); }, icon:'settings', iconTint:'#6D4C41'});
+    appbar('إعدادات', {back:function(){ goBack('#/'); }, icon:'settings', iconTint:'#6D4C41'});
     view.innerHTML = settingsScreen();
     wireSettings();
   } else {
@@ -2115,6 +2137,7 @@ function boot(){
   });
   window.addEventListener('hashchange', render);
   if(!location.hash) location.hash = '#/';
+  navInit();
   render();
   scheduleReminder();
 }
