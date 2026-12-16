@@ -1,7 +1,11 @@
 /* رفيق حفظ السنة — service worker
    النسخة بتتبدّل كلها مرة واحدة: الكاش الجديد يتكوّن كامل قبل التفعيل، والقديم يفضل شغال لحد ما الجديد يخلص. */
-const VERSION = '3.5';
-const CACHE = 'rafiq-web-' + VERSION;
+const VERSION = '4.0';
+const SCOPE = (function(){
+  try { return new URL(self.registration.scope).pathname.replace(/\//g, '_').replace(/^_$/, 'root'); }
+  catch(_) { return 'root'; }
+})();
+const CACHE = 'rafiq-web-' + SCOPE + '-' + VERSION;
 const SHELL = [
   './', 'index.html', 'styles.css', 'and.css', 'tokens.js', 'books.js', 'app.js',
   'manifest.webmanifest',
@@ -36,7 +40,7 @@ self.addEventListener('install', e => {
 self.addEventListener('activate', e => {
   e.waitUntil((async()=>{
     const keys = await caches.keys();
-    await Promise.all(keys.filter(k => k.indexOf('rafiq-web-') === 0 && k !== CACHE).map(k => caches.delete(k)));
+    await Promise.all(keys.filter(k => k.indexOf('rafiq-web-' + SCOPE + '-') === 0 && k !== CACHE).map(k => caches.delete(k)));
     await self.clients.claim();
     broadcast({type:'activated', version:VERSION});
     await fillData((d,t)=> broadcast({type:'data', done:d, total:t}));
