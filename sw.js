@@ -1,6 +1,6 @@
 /* رفيق حفظ السنة — service worker
    النسخة بتتبدّل كلها مرة واحدة: الكاش الجديد يتكوّن كامل قبل التفعيل، والقديم يفضل شغال لحد ما الجديد يخلص. */
-const VERSION = '4.0';
+const VERSION = '4.1';
 const SCOPE = (function(){
   try { return new URL(self.registration.scope).pathname.replace(/\//g, '_').replace(/^_$/, 'root'); }
   catch(_) { return 'root'; }
@@ -67,6 +67,11 @@ self.addEventListener('fetch', e => {
   let url;
   try { url = new URL(req.url); } catch(_) { return; }
   if(url.origin !== location.origin) return;
+  // مسار المعاينة القديم /next/ بيحوّل للجذر: سيبه للشبكة بدل ما يخدمه من كاش التطبيق
+  try {
+    const scopePath = new URL(self.registration.scope).pathname;
+    if(url.pathname.indexOf(scopePath + 'next/') === 0) return;
+  } catch(_) {}
   if(req.mode === 'navigate'){
     e.respondWith(
       caches.open(CACHE).then(c => c.match(req, {ignoreSearch:true})
