@@ -1,6 +1,6 @@
 /* رفيق حفظ السنة — service worker
    النسخة بتتبدّل كلها مرة واحدة: الكاش الجديد يتكوّن كامل قبل التفعيل، والقديم يفضل شغال لحد ما الجديد يخلص. */
-const VERSION = '4.7';
+const VERSION = '4.8';
 const SCOPE = (function(){
   try { return new URL(self.registration.scope).pathname.replace(/\//g, '_').replace(/^_$/, 'root'); }
   catch(_) { return 'root'; }

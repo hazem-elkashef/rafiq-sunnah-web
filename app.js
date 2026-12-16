@@ -1463,6 +1463,7 @@ function babsOf(v){
       var cnt = pool.filter(function(h){ return h.k === sc.k && h.b === sc.b; }).length;
       if(!cnt) return;
       groups.push({
+        key: sc.k + '|' + sc.b,
         label: (sc.k && sc.b) ? (sc.k + ' · ' + sc.b) : (sc.b || sc.k || bookName(v)),
         sub: ar(cnt) + ' حديثًا',
         count: cnt,
@@ -1480,6 +1481,7 @@ function babsOf(v){
       var keys = {};
       chunk.forEach(function(h){ keys[h.v + ':' + (h.p || 0) + ':' + h.n] = 1; });
       groups.push({
+        key: 'range:' + from + '-' + to,
         label: from === to ? ('الحديث ' + ar(from)) : ('الحديث ' + ar(from) + '–' + ar(to)),
         sub: ar(chunk.length) + ' حديثًا',
         count: chunk.length,
@@ -1552,19 +1554,43 @@ function wireRawiBabs(v){
 }
 
 /* ---------- تقدير تاريخ الختم (ماكيت 1.4.89) ---------- */
-var EST = {per:10, unit:0, includeMem:false, scope:{}};
+var EST = {per:1, unit:0, includeMem:false, scope:{}};
 function estUnitWord(){ return S.unit === 'page' ? 'صفحة' : 'حديث'; }
 function estUnitName(){ return ['يوم','أسبوع','شهر'][EST.unit]; }
+function estScopeKeys(v){ return EST.scope[v] || []; }
 function estScopeNames(){
-  var keys = Object.keys(EST.scope).filter(function(k){ return EST.scope[k]; });
-  if(!keys.length) return 'كل الكتب الثلاثة';
-  return keys.map(function(v){ return bookName(+v); }).join('، ');
+  var any = BOOKS.some(function(bk){ return estScopeKeys(bk.v).length; });
+  if(!any) return 'كل الكتب الثلاثة';
+  var parts = [];
+  BOOKS.forEach(function(bk){
+    var ks = estScopeKeys(bk.v);
+    if(ks.length) parts.push(bk.name + ' · ' + ar(ks.length) + ' بابًا');
+  });
+  return parts.join('، ');
+}
+function estPool(bk){
+  var pool = QB[bk.v] || [];
+  var ks = estScopeKeys(bk.v);
+  if(ks.length) pool = pool.filter(function(h){ return ks.indexOf((h.k || '') + '|' + (h.b || '')) >= 0; });
+  return pool;
 }
 function estNumbers(){
+  var per = S.perPage || 10;
   var total = 0, done = 0;
   BOOKS.forEach(function(bk){
-    if(Object.keys(EST.scope).filter(function(k){ return EST.scope[k]; }).length && !EST.scope[bk.v]) return;
-    var rows = rowsOf(bk.v, S.unit, S.perPage);
+    var pool = estPool(bk);
+    if(!pool.length) return;
+    if(S.unit === 'page'){
+      for(var i = 0; i < pool.length; i += per){
+        total++;
+        if(recOf(bk.v, pool[i].n)) done++;
+      }
+    } else {
+      pool.forEach(function(h){ total++; if(recOf(bk.v, h.n)) done++; });
+    }
+  });
+  (S.folders || []).forEach(function(f){
+    var rows = folderRows(f);
     total += rows.length;
     done += rows.filter(function(r){ return !!r.rec; }).length;
   });
@@ -1658,29 +1684,37 @@ function wireEstimator(){
   });
   var sc = el('est-scope');
   if(sc) sc.onclick = function(){
-    openDlg('<div class="dlg-t">نطاق التقدير</div>' +
-      BOOKS.map(function(bk){
-        var on = !Object.keys(EST.scope).filter(function(k){ return EST.scope[k]; }).length || EST.scope[bk.v];
-        return '<div class="sd-r' + (on ? ' on' : '') + '" data-scope="' + bk.v + '">' +
-          '<div class="n">' + esc(bk.name) + '</div>' +
+    var html = '<div class="dlg-t">نطاق التقدير</div><div class="sd-res" id="sc-res">';
+    BOOKS.forEach(function(bk){
+      var groups = babsOf(bk.v).groups;
+      html += '<div class="sc-book">' + esc(bk.name) + '</div>';
+      groups.forEach(function(g, gi){
+        var key = g.key || ('g' + gi);
+        var on = estScopeKeys(bk.v).indexOf(key) >= 0;
+        html += '<div class="sd-r' + (on ? ' on' : '') + '" data-scope="' + bk.v + '|' + esc(key) + '">' +
+          '<div class="n">' + esc(g.label) + '</div>' +
           (on ? '<span style="color:var(--mem);display:flex">' + icon('check', 18) + '</span>' : '') + '</div>';
-      }).join('') +
-      '<div class="dlg-a"><button class="btn green" id="sc-ok">تم</button></div>');
+      });
+    });
+    html += '</div><div class="dlg-a"><button class="btn ghost" id="sc-all">كل الكتب</button>' +
+      '<button class="btn green" id="sc-ok">تم</button></div>';
+    openDlg(html);
+    fitDlgList();
     Array.prototype.forEach.call(el('dlg').querySelectorAll('[data-scope]'), function(b){
       b.onclick = function(){
-        var v = b.getAttribute('data-scope');
-        var cur = {};
-        BOOKS.forEach(function(bk){ cur[bk.v] = EST.scope[bk.v] !== false; });
-        cur[v] = !cur[v];
-        if(!BOOKS.some(function(bk){ return cur[bk.v]; })){ BOOKS.forEach(function(bk){ cur[bk.v] = true; }); }
-        EST.scope = cur;
-        closeDlg();
-        var sc2 = el('est-scope');
-        render();
+        var parts = b.getAttribute('data-scope').split('|');
+        var v = +parts[0], key = parts.slice(1).join('|');
+        var cur = (EST.scope[v] || []).slice();
+        var i = cur.indexOf(key);
+        if(i >= 0) cur.splice(i, 1); else cur.push(key);
+        if(cur.length) EST.scope[v] = cur; else delete EST.scope[v];
+        closeDlg(); render();
+        var sc3 = el('est-scope');
+        if(sc3) sc3.click();
       };
     });
+    var all = el('sc-all'); if(all) all.onclick = function(){ EST.scope = {}; closeDlg(); render(); };
     var ok = el('sc-ok'); if(ok) ok.onclick = closeDlg;
-    fitDlgList();
   };
 }
 /* ---------- الرجوع: يرجع للمكان اللي جاء منه فعلاً ---------- */
@@ -3071,6 +3105,9 @@ function render(){
     appbar('تقدير تاريخ الختم', {back:function(){ goBack('#/'); }});
     view.innerHTML = estimatorScreen();
     wireEstimator();
+    if(!QB[1] || !QB[2] || !QB[3]){
+      Promise.all(BOOKS.map(function(bk){ return QB[bk.v] ? null : loadBook(bk.v); })).then(function(){ render(); }).catch(function(){});
+    }
   } else if(r.name === 'share'){
     appbar('مشاركة التطبيق', {back:function(){ goBack('#/'); }});
     shareApp();
