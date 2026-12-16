@@ -1,6 +1,6 @@
 /* رفيق حفظ السنة — service worker
    النسخة بتتبدّل كلها مرة واحدة: الكاش الجديد يتكوّن كامل قبل التفعيل، والقديم يفضل شغال لحد ما الجديد يخلص. */
-const VERSION = '4.1';
+const VERSION = '4.3';
 const SCOPE = (function(){
   try { return new URL(self.registration.scope).pathname.replace(/\//g, '_').replace(/^_$/, 'root'); }
   catch(_) { return 'root'; }
@@ -10,7 +10,7 @@ const SHELL = [
   './', 'index.html', 'styles.css', 'and.css', 'tokens.js', 'books.js', 'app.js',
   'manifest.webmanifest',
   'icon-180.png', 'icon-192.png', 'icon-32.png', 'icon-512.png', 'icon-512-maskable.png', 'apple-touch-icon.png',
-  'fonts/Cairo-Variable.ttf', 'fonts/NotoKufiArabic-Regular.ttf', 'fonts/Amiri-Regular.ttf', 'fonts/NotoNaskhArabic-Regular.ttf'
+  'fonts/Cairo-Variable.ttf', 'fonts/NotoKufiArabic-Regular.ttf', 'fonts/Amiri-Regular.ttf', 'fonts/NotoNaskhArabic-Regular.ttf', 'fonts/Tajawal-Bold.ttf'
 ];
 const DATA = ['data/qb1.js', 'data/qb2.js', 'data/qb3.js'];
 

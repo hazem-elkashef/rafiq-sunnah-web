@@ -645,7 +645,7 @@ function readScreen(v, n){
   var ink = ['#212121','#3E2723','#0D47A1','#1B5E20'][S.ink|0] || '#212121';
   var paperBg = ['', '#FFFFFF', '#14100C'][S.paper|0] || '';
 
-  var h = '';
+  var h = '<div class="rd-wrap"><div class="rd-top">';
   if(S.filter){
     h += '<div class="fbar">' + icon('search', 16) + '<div class="tx">فلتر: ' + esc(S.filter) + ' · ' + ar(pool.length) + ' حديثًا</div>' +
       '<button class="clr" id="rd-clear">مسح</button></div>';
@@ -664,7 +664,9 @@ function readScreen(v, n){
       icon('back', 17) + '<span>الرجوع لموضع الحفظ' + (marked > 0 ? ' · ' + ar(marked) : '') + '</span></button>' +
     '</div>';
 
-  var body = '';
+  h += '<div class="bab-bar" id="bab-bar">' + esc(pageMode ? '' : babLabel(pool[idx])) + '</div>';
+  h += '</div>';
+  var body = '<div class="rd-scroll" id="reader-body">';
   if(pageMode){
     var pages = [];
     for(var q = 0; q < pool.length; q += per) pages.push(pool.slice(q, q + per));
@@ -674,20 +676,26 @@ function readScreen(v, n){
       '<div class="pmid"><div class="pn">صفحة التطبيق ' + ar(pIdx + 1) + ' من ' + ar(pages.length) + '</div>' +
       (marked && Math.floor(pool.findIndex(function(x){ return x.n === marked; }) / per) === pIdx ? '<div class="pmk">موضعي</div>' : '') + '</div>' +
       '<button class="pbtn" id="p-prev"' + (pIdx > 0 ? '' : ' disabled') + '>السابق</button></div>';
-    body += babBarHTML(pageRows.length ? pageRows[0].k : '');
-    body += '<div id="reader-body">' + pageRows.map(function(hd){
+    body += pageRows.map(function(hd){
       return hadithHTML(hd, bk, fs, ink, paperBg, marked, hd.n === n);
-    }).join('') + '</div>';
+    }).join('');
   } else {
     var end2 = Math.min(pool.length, idx + 30);
     RD.count = end2;
-    body += babBarHTML(pool[idx] ? pool[idx].k : '');
-    body += '<div id="reader-body">' + pool.slice(idx, end2).map(function(hd){
+    body += pool.slice(idx, end2).map(function(hd){
       return hadithHTML(hd, bk, fs, ink, paperBg, marked, hd.n === n);
-    }).join('') + '</div>';
+    }).join('');
     if(end2 < pool.length) body += '<button class="btn ghost" id="more" style="width:calc(100% - 24px);margin:10px 12px">المزيد · ' + ar(pool.length - end2) + ' حديثًا</button>';
   }
-  return h + body;
+  body += '</div>';
+  // بار الباب جوه الجزء الثابت، تحت الأدوات مباشرة
+  return h + body + '</div>';
+}
+function babLabel(hd){
+  if(!hd) return '';
+  var k = hd.k || '', b = hd.b || '';
+  if(k && b && k !== b) return k + ' · ' + b;
+  return b || k;
 }
 function babBarHTML(kitab){
   if(!kitab) return '';
@@ -701,7 +709,7 @@ function hadithHTML(hd, bk, fs, ink, paperBg, marked, here){
       '</div>';
   }
   var sub = hd.b || '';
-  return '<div class="hitem2" data-hn="' + hd.n + '" data-k="' + esc(hd.k || '') + '"' + (paperBg ? ' style="background:' + paperBg + '"' : '') + '>' +
+  return '<div class="hitem2" data-hn="' + hd.n + '" data-lab="' + esc(babLabel(hd)) + '"' + (paperBg ? ' style="background:' + paperBg + '"' : '') + '>' +
     (here ? '<div class="here-chip">هنا</div>' : '') +
     '<div class="h-head"><span class="h-bn">الحديث ' + ar(hd.n) + '</span>' +
     (hd.n === marked ? '<span class="mk-chip">' + icon('bookmark', 14) + ' موضعي</span>' : '') + '</div>' +
@@ -710,6 +718,7 @@ function hadithHTML(hd, bk, fs, ink, paperBg, marked, here){
     hadithActionsHTML(hd, bk, marked) +
     '</div>';
 }
+var PRIVACY_HTML = "  <p>سياسة الخصوصية — رفيق حفظ السنة</p>\n  <p>آخر تحديث: ١٣ ديسمبر ٢٠٢٦</p>\n  <p>باختصار: التطبيق لا يجمع عنك أي بيانات ولا يرسلها إلى أي جهة. لا حساب، ولا إعلانات، ولا تحليلات، ولا تتبّع، ولا مكتبات خارجية. وكل ما تكتبه أو تضيفه يبقى على جهازك.</p>\n  <p>١) ما يخزّنه التطبيق، وكلّه على جهازك</p>\n  <p>• تقدّمك في الحفظ والمراجعة: ما سجّلته لكل حديث أو صفحة، وتواريخ الحفظ والمراجعة، والدورية، وإجاباتك في «من الراوي» والأسئلة التي أخطأت فيها.</p>\n  <p>• الملفات التي تضيفها أنت: إذا أضفت كتابًا واخترت ملفًا من جهازك (PDF أو Word أو صورة)، ينسخ التطبيق الملف إلى مساحته الخاصة على هاتفك ليقرأه في المرة القادمة. ملفك الأصلي يبقى في مكانه، ولا يُرسل شيء إلى أي جهة.</p>\n  <p>• إعداداتك: الألوان، وحجم الخط، ووحدة الحفظ، ووقت التنبيه، واسم المستخدم إن كتبته.</p>\n  <p>• النسخة الاحتياطية: تقدر تصدّر نسخة من تقدّمك كملف على جهازك، وتسترجعها من شاشة «الملفات والنسخ الاحتياطي». الملف بيفضل عندك، ومفيش نسخة بتترفع لأي مكان.</p>\n  <p>لا يخرج شيء من هذه البيانات من جهازك. التطبيق صفحة ثابتة مستضافة على GitHub Pages، مفيش سيرفر بيستقبل بيانات، ومفيش أي إرسال. والبيانات محفوظة في مساحة التخزين الخاصة بالمتصفح على جهازك.</p>\n  <p>٢) المحتوى ومصدره</p>\n  <p>الكتب الثلاثة في التطبيق — الأربعون النووية، ورياض الصالحين، وعمدة الأحكام — نصوصها من دار الإسلام (islamhouse.com)، تُستعمل وتُنشر بمختلف الوسائل دون تغيير في المحتوى العلمي، مع الإشارة إلى المصدر. النصوص مضمّنة داخل التطبيق وتُعرض كما هي، وتعمل دون إنترنت. وخط العناوين Cairo برخصة SIL Open Font License 1.1، ونصّ الرخصة مرفق داخل التطبيق مع بقية المصادر في «المصادر والرخص».</p>\n  <p>٣) الاتصال بالإنترنت</p>\n  <p>• نسخة جوجل بلاي: لا تتصل بالإنترنت إطلاقًا. لا يطلب التطبيق شيئًا من الشبكة ولا يرسل شيئًا.</p>\n  <p>• نسخة APK التي تُوزَّع خارج المتجر: تتصل بالإنترنت لأمر واحد فقط، هو التحقق من وجود إصدار أحدث. تطلب ملفًا صغيرًا واحدًا (version.json) من صفحة إصدارات التطبيق العامة على GitHub، وفيه رقم آخر إصدار، ورابط ملف التحديث، وبصمة الملف (SHA-256)، وملاحظات الإصدار. فإن وُجد إصدار أحدث، يعرض التطبيق تنزيل ملف التحديث من الرابط نفسه، ويتحقق من بصمته قبل التثبيت، ولك أن ترفض.</p>\n  <p>• هذا الطلب لا يحمل أي بيانات عنك: لا اسم، ولا بريد، ولا معرّف جهاز، ولا موقع، ولا سجل استخدام. ومثل أي طلب على الشبكة، يرى الخادم عنوان الشبكة (IP) الذي جاء منه الطلب، ولا نخزّنه ولا نستخدمه.</p>\n  <p>• لا شيء غير ذلك: لا يتصل التطبيق بأي خادم آخر، ولا يرسل تقارير، ولا يرفع ملفاتك.</p>\n  <p>٤) الأذونات ولماذا</p>\n  <p>• الإنترنت: للتحقق من التحديث في نسخة APK فقط.</p>\n  <p>• الإشعارات: لتنبيه المراجعة الذي تحدده أنت. التنبيه يُجدوَل داخل جهازك ولا يأتي من خادم.</p>\n  <p>• المنبهات الدقيقة وإعادة التشغيل: ليبقى موعد التنبيه مضبوطًا بعد إغلاق الهاتف أو إعادة تشغيله.</p>\n  <p>• تحسين البطارية (اختياري): لكي لا يؤخّر النظام تنبيهك.</p>\n  <p>• تثبيت التطبيقات: في نسخة APK وحدها، ومسحوب من نسخة جوجل بلاي؛ لتثبيت التحديث الذي نزّلته بنفسك.</p>\n  <p>• التخزين (أندرويد ٩ وأقدم): لحفظ النسخة الاحتياطية في مجلد على جهازك.</p>\n  <p>٥) ما لا يفعله التطبيق</p>\n  <p>لا حساب ولا تسجيل دخول. لا إعلانات. لا تحليلات ولا إحصاءات استخدام. لا تتبّع ولا معرّفات إعلانية. لا مكتبات خارجية (SDK) من طرف ثالث. لا يبيع بياناتك ولا يشاركها ولا يعرضها لأي جهة. لا يجمع بيانات عن الأطفال. ولا يستضيف كتبًا ولا يوفّر روابط لتحميلها.</p>\n  <p>٦) التواصل</p>\n  <p>لأي سؤال عن الخصوصية أو عن التطبيق:</p>\n  <p>واتساب: https://wa.me/Dr.HazemElkashef</p>\n  <p>البريد الإلكتروني: hazem.elkashef@gmail.com</p>\n  <p>٧) تغييرات هذه السياسة</p>\n  <p>إن تغيّرت هذه السياسة، يُنشر النص المحدّث في هذه الصفحة وفي داخل التطبيق (الإعدادات ← سياسة الخصوصية)، ويُذكر تاريخ آخر تحديث في أعلاها.</p>";
 /* ---------- الإعدادات: نفس شاشة التطبيق ---------- */
 var VERSION = '1.4.88';
 function gv(k, d){ return (S[k] === undefined || S[k] === null) ? d : S[k]; }
@@ -1555,7 +1564,8 @@ function wireSettings(){
       '<div class="dlg-a"><button class="btn ghost" data-close>إغلاق</button></div>');
   });
   on('privacy', function(){
-    openDlg('<div class="dlg-t">سياسة الخصوصية</div><div class="dlg-sub">كل بياناتك (الحفظ والمراجعة والمجلدات) محفوظة على جهازك وحده. مفيش حساب ولا سيرفر ولا إرسال لأي بيانات.</div>' +
+    openDlg('<div class="dlg-t">سياسة الخصوصية</div><div class="sd-res" style="max-height:56vh;text-align:right">' +
+      PRIVACY_HTML + '</div>' +
       '<div class="dlg-a"><button class="btn ghost" data-close>إغلاق</button></div>');
   });
 }
@@ -1718,28 +1728,45 @@ function wireRead(v, n){
     var body = el('reader-body');
     if(body) body.insertAdjacentHTML('beforeend', html);
     wireRead(v, n);
+    RD.loading = false;
     if(end >= pool.length) more.remove();
     else more.textContent = 'المزيد · ' + ar(pool.length - end) + ' حديثًا';
   };
   // الموضع = أول حديث ظاهر بالكامل، والبار المثبّت يتبعه
   var body = el('reader-body');
   var barEl = el('bab-bar');
-  if(body && !RD.scrollWired){
-    RD.scrollWired = true;
-    window.addEventListener('scroll', function(){
-      var top = 64;
+  var scroller = el('view');
+  var topEl = document.querySelector('.rd-top');
+  if(body && topEl) body.style.paddingTop = (topEl.offsetHeight + 8) + 'px';
+  if(body && scroller){
+    var onScroll = function(){
+      var top = barEl ? barEl.getBoundingClientRect().bottom : 120;
       var items = body.querySelectorAll('.hitem2[data-hn]');
       var cur = null;
       for(var i = 0; i < items.length; i++){
         var r = items[i].getBoundingClientRect();
-        if(r.top >= top - 2){ cur = items[i]; break; }
+        if(r.bottom > top + 2){ cur = items[i]; break; }
       }
       if(!cur && items.length) cur = items[items.length - 1];
       if(cur){
         RD.cur = +cur.getAttribute('data-hn');
-        if(barEl){ var k = cur.getAttribute('data-k') || ''; if(barEl.textContent !== k) barEl.textContent = k; }
+        if(barEl){
+          var lab = cur.getAttribute('data-lab') || '';
+          if(barEl.textContent !== lab) barEl.textContent = lab;
+        }
       }
-    }, {passive:true});
+      // تحميل تلقائي لما يقرب من آخر المحتوى
+      if(!RD.loading && scroller.scrollTop + scroller.clientHeight > scroller.scrollHeight - 700){
+        RD.loading = true;
+        var m = el('more');
+        if(m){ m.click(); } else { RD.loading = false; }
+      }
+    };
+    if(!RD.scrollWired){
+      RD.scrollWired = true;
+      scroller.addEventListener('scroll', onScroll, {passive:true});
+    }
+    onScroll();
   }
   if(pool.length && n){ S.last[String(v)] = n; save(); }
 }
