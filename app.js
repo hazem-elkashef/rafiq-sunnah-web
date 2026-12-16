@@ -76,6 +76,17 @@ function unitFor(kind){
 }
 function folderRows(f){
   var out = [];
+  if(f && f.texts && f.texts.length){
+    var per = S.perPage || 10;
+    var maxPage = 1;
+    f.texts.forEach(function(t){ if(t.page > maxPage) maxPage = t.page; });
+    var total = Math.max(f.pages || 0, maxPage);
+    for(var p2 = 1; p2 <= total; p2++){
+      var rec2 = recOf(f.id, p2);
+      out.push({label:'صفحة ' + ar(p2), sub:'', hadiths:[p2], rec:rec2, partial:false, recorded:rec2?1:0, total:1});
+    }
+    return out;
+  }
   for(var p = 1; p <= f.pages; p++){
     var r = recOf(f.id, p);
     out.push({label:'صفحة ' + ar(p), sub:'', hadiths:[p], rec:r, partial:false, recorded:r?1:0, total:1});
@@ -239,7 +250,7 @@ function parseHash(){
   var parts = h.split('/').filter(function(x){ return x !== ''; });
   if(!parts.length) return {name:'home', p:{}};
   var name = parts[0];
-  return {name:name, p:{b:+parts[1] || 0, n:+parts[2] || 0, tab:parts[3] || ''}};
+  return {name:name, p:{b:+parts[1] || 0, n:+parts[2] || 0, tab:parts[3] || '', s1:parts[1] || '', s2:parts[2] || ''}};
 }
 function appbar(title, opts){
   opts = opts || {};
@@ -705,7 +716,7 @@ function hadithHTML(hd, bk, fs, ink, paperBg, marked, here){
   if(hd.n <= 0){
     return '<div class="hitem2"' + (paperBg ? ' style="background:' + paperBg + '"' : '') + '>' +
       (hd.b ? '<div class="h-bab">' + esc(hd.b) + '</div>' : '') +
-      '<div class="h-matn2" style="font-size:' + fs + 'px;line-height:' + Math.round(fs * 2.1) + 'px;color:' + ink + '">' + esc(hd.m || '') + '</div>' +
+      '<div class="h-matn2" style="font-size:' + fs + 'px;line-height:' + Math.round(fs * 2.1) + 'px;color:' + ink + '">' + matnHTML(hd.m || '', fs) + '</div>' +
       '</div>';
   }
   var sub = hd.b || '';
@@ -714,7 +725,7 @@ function hadithHTML(hd, bk, fs, ink, paperBg, marked, here){
     '<div class="h-head"><span class="h-bn">الحديث ' + ar(hd.n) + '</span>' +
     (hd.n === marked ? '<span class="mk-chip">' + icon('bookmark', 14) + ' موضعي</span>' : '') + '</div>' +
     (sub ? '<div class="h-sub">' + esc(sub) + '</div>' : '') +
-    '<div class="h-matn2" style="font-size:' + fs + 'px;line-height:' + Math.round(fs * 2.1) + 'px;color:' + ink + '">' + esc(hd.m || hd.h) + '</div>' +
+    '<div class="h-matn2" style="font-size:' + fs + 'px;line-height:' + Math.round(fs * 2.1) + 'px;color:' + ink + '">' + matnHTML(hd.m || hd.h, fs) + '</div>' +
     hadithActionsHTML(hd, bk, marked) +
     '</div>';
 }
@@ -803,6 +814,39 @@ function hourLabel(h){ var s = h < 12 ? 'ص' : 'م'; var x = h % 12; if(x === 0)
 
 
 
+
+/* ---------- ميداليات ألقاب التبجيل داخل المتن ---------- */
+var HONOR = [
+  ['رضي الله عنهما', 'rdi6b', 1.2007],
+  ['رضي الله عنهم', 'rdi6a', 1.4589],
+  ['رضي الله عنهن', 'rdi6c', 1.4211],
+  ['رضي الله عنها', 'rdi69', 1.1908],
+  ['رضي الله عنه', 'rdi68', 1.2056],
+  ['صلى الله عليه وسلم', 'saw', 0.9671],
+  ['ﷺ', 'saw', 0.9671]
+];
+function matnHTML(txt, fs){
+  var t = String(txt || '');
+  var out = '';
+  var i = 0;
+  while(i < t.length){
+    var hit = null;
+    for(var k = 0; k < HONOR.length; k++){
+      var word = HONOR[k][0];
+      if(t.substr(i, word.length) === word){ hit = HONOR[k]; break; }
+    }
+    if(hit){
+      var h = Math.round(fs * 1.05);
+      var w = Math.round(h * hit[2]);
+      out += '<img class="mdl" src="medals/' + hit[1] + '.png" alt="' + esc(hit[0]) + '" style="height:' + h + 'px;width:' + w + 'px">';
+      i += hit[0].length;
+    } else {
+      out += esc(t.charAt(i));
+      i++;
+    }
+  }
+  return out;
+}
 /* ---------- القراءة والحفظ ---------- */
 function readPickScreen(){
   var h = '<div class="a-cards" style="padding-top:6px">';
@@ -978,6 +1022,149 @@ function listScreen(mode){
   return h;
 }
 
+
+/* ---------- استيراد ملف وورد لمجلد ---------- */
+function unzipDocx(buf){
+  var dv = new DataView(buf);
+  var u8 = new Uint8Array(buf);
+  // نهاية الفهرس المركزي
+  var eocd = -1;
+  for(var i = u8.length - 22; i >= 0 && i > u8.length - 66000; i--){
+    if(dv.getUint32(i, true) === 0x06054b50){ eocd = i; break; }
+  }
+  if(eocd < 0) return Promise.reject(new Error('zip'));
+  var count = dv.getUint16(eocd + 10, true);
+  var off = dv.getUint32(eocd + 16, true);
+  var jobs = [];
+  for(var n = 0; n < count; n++){
+    if(dv.getUint32(off, true) !== 0x02014b50) break;
+    var method = dv.getUint16(off + 10, true);
+    var csize = dv.getUint32(off + 20, true);
+    var nameLen = dv.getUint16(off + 28, true);
+    var extraLen = dv.getUint16(off + 30, true);
+    var cmtLen = dv.getUint16(off + 32, true);
+    var local = dv.getUint32(off + 42, true);
+    var name = new TextDecoder().decode(u8.subarray(off + 46, off + 46 + nameLen));
+    if(name === 'word/document.xml'){
+      var lName = dv.getUint16(local + 26, true);
+      var lExtra = dv.getUint16(local + 28, true);
+      var start = local + 30 + lName + lExtra;
+      var data = u8.subarray(start, start + csize);
+      jobs.push((method === 0 ? Promise.resolve(data) : inflateRaw(data)));
+    }
+    off += 46 + nameLen + extraLen + cmtLen;
+  }
+  return jobs.length ? jobs[0].then(function(bytes){ return new TextDecoder().decode(bytes); })
+                     : Promise.reject(new Error('nodoc'));
+}
+function inflateRaw(bytes){
+  if(typeof DecompressionStream === 'undefined') return Promise.reject(new Error('nodeflate'));
+  var ds = new DecompressionStream('deflate-raw');
+  var stream = new Blob([bytes]).stream().pipeThrough(ds);
+  return new Response(stream).arrayBuffer().then(function(b){ return new Uint8Array(b); });
+}
+function docxParagraphs(xml){
+  var out = [];
+  var pre = /<w:p[ >][\s\S]*?<\/w:p>|<w:p\/>/g, m;
+  while((m = pre.exec(xml))){
+    var t = '', tre = /<w:t(?: [^>]*)?>([\s\S]*?)<\/w:t>/g, tm;
+    while((tm = tre.exec(m[0]))) t += xmlUnescape(tm[1]);
+    out.push(t);
+  }
+  return out;
+}
+function xmlUnescape(s){
+  return s.replace(/&(#x?[0-9a-fA-F]+|amp|lt|gt|quot|apos);/g, function(_, e){
+    if(e === 'amp') return '&';
+    if(e === 'lt') return '<';
+    if(e === 'gt') return '>';
+    if(e === 'quot') return '"';
+    if(e === 'apos') return "'";
+    if(e.charAt(0) === '#'){
+      var code = e.charAt(1).toLowerCase() === 'x' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
+      try { return String.fromCodePoint(code); } catch(_) { return ''; }
+    }
+    return '';
+  });
+}
+var NUM_LINE = /^[\s]*[\(\[]?[0-9٠-٩]{1,4}[\s]*[-–.)\]]\s*/;
+var PAGE_LINE = /^\[\[\s*صفحة\s*([0-9٠-٩]+)\s*\]\]$/;
+function parseDocxHadiths(paras){
+  var items = [], cur = null, page = 1;
+  paras.forEach(function(raw){
+    var line = (raw || '').trim();
+    if(!line) return;
+    var pm = PAGE_LINE.exec(line);
+    if(pm){
+      page = parseInt(pm[1].replace(/[٠-٩]/g, function(d){ return ARD.indexOf(d); }), 10) || page;
+      if(cur){ cur.page = page; }
+      return;
+    }
+    if(NUM_LINE.test(line)){
+      if(cur) items.push(cur);
+      cur = {n: items.length + 1, page: page, text: line.replace(NUM_LINE, '')};
+    } else if(cur){
+      cur.text += '\n' + line;
+    } else {
+      cur = {n: 1, page: page, text: line};
+    }
+  });
+  if(cur) items.push(cur);
+  items.forEach(function(it, i){ it.n = i + 1; });
+  return items;
+}
+function importDocx(){
+  var inp = document.createElement('input');
+  inp.type = 'file';
+  inp.accept = '.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+  inp.onchange = function(){
+    var f = inp.files && inp.files[0];
+    if(!f) return;
+    toast('بيقرا الملف…');
+    f.arrayBuffer().then(unzipDocx).then(function(xml){
+      var items = parseDocxHadiths(docxParagraphs(xml));
+      if(!items.length){ toast('مفيش أحاديث في الملف'); return; }
+      var pages = items[items.length - 1].page || Math.ceil(items.length / (S.perPage || 10));
+      var name = f.name.replace(/\.docx$/i, '');
+      openDlg('<div class="dlg-t">استيراد ملف وورد</div>' +
+        '<div class="dlg-sub">' + esc(name) + ' · ' + ar(items.length) + ' حديثًا · ' + ar(pages) + ' صفحة</div>' +
+        '<div class="dlg-a"><button class="btn ghost" data-close>إلغاء</button><button class="btn green" id="dx-ok">أضف مجلدًا</button></div>');
+      el('dx-ok').onclick = function(){
+        S.folders = S.folders || [];
+        S.folders.push({id:'f' + Date.now().toString(36), name:name, pages:pages, file:{name:f.name, type:f.type, size:f.size}, texts:items});
+        idbPut('file_' + S.folders[S.folders.length - 1].id, f).catch(function(){});
+        save(); closeDlg(); render();
+        toast('اتضاف المجلد · ' + ar(items.length) + ' حديثًا');
+      };
+    }).catch(function(){
+      toast('مش قادر أقرا الملف — لازم يكون .docx');
+    });
+  };
+  inp.click();
+}
+
+/* ---------- قراءة مجلد مستورد ---------- */
+function folderReader(id, page){
+  var f = (S.folders || []).filter(function(x){ return x.id === id; })[0];
+  if(!f || !f.texts || !f.texts.length) return '<div class="empty">المجلد ده مفيهوش أحاديث مستوردة.</div>';
+  var maxPage = 1;
+  f.texts.forEach(function(t){ if(t.page > maxPage) maxPage = t.page; });
+  var pg = Math.min(Math.max(1, page || 1), maxPage);
+  var fs = S.fontSize || 19;
+  var ink = ['#212121','#3E2723','#0D47A1','#1B5E20'][S.ink|0] || '#212121';
+  var paperBg = ['', '#FFFFFF', '#14100C'][S.paper|0] || '';
+  var items = f.texts.filter(function(t){ return t.page === pg; });
+  var h = '<div class="pnav"><button class="pbtn" id="fr-next"' + (pg < maxPage ? '' : ' disabled') + '>التالي</button>' +
+    '<div class="pmid"><div class="pn">صفحة ' + ar(pg) + ' من ' + ar(maxPage) + '</div></div>' +
+    '<button class="pbtn" id="fr-prev"' + (pg > 1 ? '' : ' disabled') + '>السابق</button></div>';
+  h += items.map(function(it){
+    return '<div class="hitem2"' + (paperBg ? ' style="background:' + paperBg + '"' : '') + '>' +
+      '<div class="h-head"><span class="h-bn">الحديث ' + ar(it.n) + '</span></div>' +
+      '<div class="h-matn2" style="font-size:' + fs + 'px;line-height:' + Math.round(fs * 2.1) + 'px;color:' + ink + '">' + matnHTML(it.text, fs) + '</div>' +
+      '</div>';
+  }).join('');
+  return h;
+}
 /* ---------- مجلداتي ---------- */
 function idb(){
   return new Promise(function(res, rej){
@@ -1035,12 +1222,14 @@ function foldersScreen(){
       '<button class="navbtn" data-edit="' + f.id + '" style="margin-inline-start:auto">' + icon('edit', 18) + '</button></div>' +
       '<div style="display:flex;gap:6px;flex-wrap:wrap;width:100%">' +
       '<button class="pbtn" data-file="' + f.id + '" style="height:34px;font-size:12px">' + (f.file ? 'الملف: ' + esc(f.file.name.slice(0, 18)) : 'اربط ملف PDF/وورد') + '</button>' +
+      (f.texts && f.texts.length ? '<button class="pbtn" data-read="' + f.id + '" style="height:34px;font-size:12px">اقرأ</button>' : '') +
       (f.file ? '<button class="pbtn" data-openfile="' + f.id + '" style="height:34px;font-size:12px">افتح الملف</button>' : '') +
       '<button class="pbtn" data-del="' + f.id + '" style="height:34px;font-size:12px;color:var(--miss);border-color:var(--miss)">حذف</button>' +
       '</div></div>';
   });
   h += '</div>';
-  h += '<div style="padding:12px"><button class="q-main" id="f-add">مجلد جديد</button></div>';
+  h += '<div style="padding:12px"><button class="q-main" id="f-add">مجلد جديد</button>' +
+    '<button class="q-out" id="f-docx" style="margin-top:8px">استيراد ملف وورد</button></div>';
   return h;
 }
 function wireFolders(){
@@ -1064,6 +1253,9 @@ function wireFolders(){
       }, true);
     };
   });
+  Array.prototype.forEach.call(view.querySelectorAll('[data-read]'), function(b){
+    b.onclick = function(e){ e.stopPropagation(); go('#/fread/' + b.getAttribute('data-read') + '/1'); };
+  });
   Array.prototype.forEach.call(view.querySelectorAll('[data-file]'), function(b){
     b.onclick = function(e){ e.stopPropagation(); pickFile(b.getAttribute('data-file')); };
   });
@@ -1080,6 +1272,8 @@ function wireFolders(){
   });
   var ad = el('f-add');
   if(ad) ad.onclick = function(){ folderDialog(''); };
+  var dx = el('f-docx');
+  if(dx) dx.onclick = importDocx;
 }
 function folderRowsCacheClear(){}
 function pickFile(id){
@@ -1396,6 +1590,13 @@ function render(){
     appbar('مجلداتي', {back:function(){ go('#/'); }});
     view.innerHTML = foldersScreen();
     wireFolders();
+  } else if(r.name === 'fread'){
+    var fid = r.p.s1;
+    appbar(sourceName('folder', fid), {back:function(){ go('#/folders'); }});
+    view.innerHTML = folderReader(fid, r.p.n);
+    var fp2 = el('fr-next'), fv2 = el('fr-prev');
+    if(fp2) fp2.onclick = function(){ go('#/fread/' + fid + '/' + (r.p.n + 1)); };
+    if(fv2) fv2.onclick = function(){ go('#/fread/' + fid + '/' + (r.p.n - 1)); };
   } else if(r.name === 'read'){
     appbar(bookName(r.p.b), {back:function(){ go('#/rec/' + r.p.b); }});
     view.innerHTML = readScreen(r.p.b, r.p.n);
@@ -1588,11 +1789,27 @@ function filesDialog(){
     '<div class="sd-r" id="f-imp"><div class="n">استرجاع من ملف</div><div class="m">اختار ملف النسخة</div></div>' +
     '<div class="dlg-a"><button class="btn ghost" data-close>إغلاق</button></div>');
   el('f-exp').onclick = function(){
-    var blob = new Blob([JSON.stringify({app:'rafiq', version:VERSION, at:Date.now(), state:S})], {type:'application/json'});
-    var a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = 'rafiq-backup-' + new Date().toISOString().slice(0,10) + '.json';
-    a.click(); closeDlg(); toast('اتنزل ملف النسخة');
+    toast('بيجهّز النسخة…');
+    var folders = (S.folders || []);
+    Promise.all(folders.map(function(f){
+      return idbGet('file_' + f.id).then(function(blob){
+        if(!blob) return null;
+        return new Promise(function(res){
+          var fr = new FileReader();
+          fr.onload = function(){ res({id:f.id, name:(f.file && f.file.name) || 'file', type:(f.file && f.file.type) || '', data:String(fr.result).split(',')[1] || ''}); };
+          fr.onerror = function(){ res(null); };
+          fr.readAsDataURL(blob);
+        });
+      }).catch(function(){ return null; });
+    })).then(function(files){
+      var pack = {app:'rafiq', version:VERSION, at:Date.now(), state:S, files:files.filter(Boolean)};
+      var blob = new Blob([JSON.stringify(pack)], {type:'application/json'});
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'rafiq-backup-' + new Date().toISOString().slice(0,10) + '.json';
+      a.click(); closeDlg();
+      toast('اتنزل ملف النسخة' + (pack.files.length ? ' · معاه ' + ar(pack.files.length) + ' ملف' : ''));
+    }).catch(function(){ toast('مش قادر أجهّز النسخة'); });
   };
   el('f-imp').onclick = function(){
     var inp = document.createElement('input');
@@ -1606,7 +1823,22 @@ function filesDialog(){
           if(!st || !st.recs) throw new Error('bad');
           S.recs = st.recs; if(st.folders) S.folders = st.folders;
           if(st.quiz) S.quiz = st.quiz; if(st.rawi) S.rawi = st.rawi;
-          save(); closeDlg(); render(); toast('اتستعادت النسخة');
+          if(st.mark) S.mark = st.mark;
+          if(st.filter !== undefined) S.filter = st.filter;
+          // الملفات المربوطة بترجع لمساحة المتصفح
+          var files = d.files || [];
+          var jobs = files.map(function(fl){
+            try{
+              var bin = atob(fl.data || '');
+              var arr = new Uint8Array(bin.length);
+              for(var i2 = 0; i2 < bin.length; i2++) arr[i2] = bin.charCodeAt(i2);
+              return idbPut('file_' + fl.id, new Blob([arr], {type: fl.type || 'application/octet-stream'}));
+            }catch(e){ return Promise.resolve(); }
+          });
+          Promise.all(jobs).catch(function(){}).then(function(){
+            save(); closeDlg(); render();
+            toast('اتستعادت النسخة' + (files.length ? ' · معاها ' + ar(files.length) + ' ملف' : ''));
+          });
         }catch(e){ toast('الملف مش نسخة صحيحة'); }
       };
       rd.readAsText(f);
